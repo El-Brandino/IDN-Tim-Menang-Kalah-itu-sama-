@@ -1,0 +1,36 @@
+<?php
+
+use App\Http\Controllers\Api\AchievementController;
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\ChallengeController;
+use App\Http\Controllers\Api\CourseController;
+use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\LessonController;
+use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\ProgressController;
+use App\Http\Controllers\Api\RunnerHealthController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('throttle:10,1')->group(function (): void {
+    Route::post('/register', [AuthController::class, 'register']);
+    Route::post('/login', [AuthController::class, 'login']);
+});
+
+Route::get('/courses', [CourseController::class, 'index'])->name('api.courses.index');
+Route::get('/courses/{course}', [CourseController::class, 'show'])->name('api.courses.show');
+Route::get('/courses/{course}/chapters', [CourseController::class, 'chapters'])->name('api.courses.chapters');
+
+Route::middleware('auth:sanctum')->group(function (): void {
+    Route::get('/user', [AuthController::class, 'user'])->name('api.user');
+    Route::post('/logout', [AuthController::class, 'logout'])->name('api.logout');
+    Route::get('/progress', [ProgressController::class, 'index'])->name('api.progress.index');
+    Route::get('/dashboard', [DashboardController::class, 'show'])->name('api.dashboard');
+    Route::get('/profile', [ProfileController::class, 'show'])->name('api.profile.show');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('api.profile.update');
+    Route::get('/achievements', [AchievementController::class, 'index'])->name('api.achievements.index');
+    Route::get('/lessons/{lesson}', [LessonController::class, 'show'])->name('api.lessons.show');
+    Route::post('/lessons/{lesson}/complete', [LessonController::class, 'complete'])->name('api.lessons.complete');
+    Route::get('/challenges/{challenge}', [ChallengeController::class, 'show'])->middleware('throttle:10,1')->name('api.challenges.show');
+    Route::post('/challenges/{challenge}/run', [ChallengeController::class, 'run'])->middleware('throttle:5,1')->name('api.challenges.run');
+    Route::get('/runner/health', [RunnerHealthController::class, 'show'])->middleware('throttle:2,1')->name('api.runner.health');
+});
