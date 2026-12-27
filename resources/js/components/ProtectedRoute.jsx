@@ -10,7 +10,7 @@ export default function ProtectedRoute({ children }) {
     if (isLoading) {
         return (
             <main className="route-state" id="main-content">
-                <LoadingState className="route-state-panel" message="Checking your session…" />
+                <LoadingState className="route-state-panel" message="Loading page…" />
             </main>
         );
     }

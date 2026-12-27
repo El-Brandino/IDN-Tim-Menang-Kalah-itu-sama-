@@ -64,10 +64,6 @@ export async function apiRequest(path, options = {}) {
     const method = options.method ?? 'GET';
     const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase());
 
-    if (isMutation) {
-        await refreshCsrfCookie();
-    }
-
     let response = await sendRequest(path, options, isMutation);
 
     if (response.status === 419 && isMutation) {

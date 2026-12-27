@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import AppLayout from './layout/AppLayout.jsx';
 import PublicLayout from './layout/PublicLayout.jsx';
@@ -8,31 +8,28 @@ import { ButtonLink } from './ui/Button.jsx';
 import EmptyState from './ui/EmptyState.jsx';
 import LoadingState from './ui/LoadingState.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import AchievementsPage from '../pages/AchievementsPage.jsx';
-import AuthPage from '../pages/AuthPage.jsx';
-import ChallengePage from '../pages/ChallengePage.jsx';
-import CourseCatalog from '../pages/CourseCatalog.jsx';
-import CourseDetail from '../pages/CourseDetail.jsx';
-import Dashboard from '../pages/Dashboard.jsx';
-import LandingPage from '../pages/LandingPage.jsx';
-import LessonPage from '../pages/LessonPage.jsx';
-import MyLearningPage from '../pages/MyLearningPage.jsx';
-import ProfilePage from '../pages/ProfilePage.jsx';
+
+const AchievementsPage = lazy(() => import('../pages/AchievementsPage.jsx'));
+const AuthPage = lazy(() => import('../pages/AuthPage.jsx'));
+const ChallengePage = lazy(() => import('../pages/ChallengePage.jsx'));
+const CourseCatalog = lazy(() => import('../pages/CourseCatalog.jsx'));
+const CourseDetail = lazy(() => import('../pages/CourseDetail.jsx'));
+const Dashboard = lazy(() => import('../pages/Dashboard.jsx'));
+const LandingPage = lazy(() => import('../pages/LandingPage.jsx'));
+const LessonPage = lazy(() => import('../pages/LessonPage.jsx'));
+const MyLearningPage = lazy(() => import('../pages/MyLearningPage.jsx'));
+const ProfilePage = lazy(() => import('../pages/ProfilePage.jsx'));
 
 function RouteLoading() {
     return (
         <main className="route-state" id="main-content">
-            <LoadingState className="route-state-panel" message="Checking your session…" />
+            <LoadingState className="route-state-panel" message="Loading page…" />
         </main>
     );
 }
 
 function HomeLayout() {
-    const { user, isLoading } = useAuth();
-
-    if (isLoading) {
-        return <RouteLoading />;
-    }
+    const { user } = useAuth();
 
     if (user) {
         return <Navigate replace to="/dashboard" />;
@@ -42,11 +39,7 @@ function HomeLayout() {
 }
 
 function AdaptiveLayout() {
-    const { user, isLoading } = useAuth();
-
-    if (isLoading) {
-        return <RouteLoading />;
-    }
+    const { user } = useAuth();
 
     return user ? <AppLayout /> : <PublicLayout />;
 }
@@ -88,29 +81,31 @@ export default function App() {
             <a className="skip-link" href="#main-content">
                 Skip to content
             </a>
-            <Routes>
-                <Route element={<HomeLayout />}>
-                    <Route element={<LandingPage />} index />
-                </Route>
+            <Suspense fallback={<RouteLoading />}>
+                <Routes>
+                    <Route element={<HomeLayout />}>
+                        <Route element={<LandingPage />} index />
+                    </Route>
 
-                <Route element={<AdaptiveLayout />}>
-                    <Route element={<CourseCatalog />} path="/courses" />
-                    <Route element={<CourseDetail />} path="/courses/:slug" />
-                    <Route element={<NotFound />} path="*" />
-                </Route>
+                    <Route element={<AdaptiveLayout />}>
+                        <Route element={<CourseCatalog />} path="/courses" />
+                        <Route element={<CourseDetail />} path="/courses/:slug" />
+                        <Route element={<NotFound />} path="*" />
+                    </Route>
 
-                <Route element={<ProtectedLayout />}>
-                    <Route element={<Dashboard />} path="/dashboard" />
-                    <Route element={<MyLearningPage />} path="/learning" />
-                    <Route element={<LessonPage />} path="/lessons/:lessonId" />
-                    <Route element={<ChallengePage />} path="/challenges/:challengeId" />
-                    <Route element={<AchievementsPage />} path="/achievements" />
-                    <Route element={<ProfilePage />} path="/profile" />
-                </Route>
+                    <Route element={<ProtectedLayout />}>
+                        <Route element={<Dashboard />} path="/dashboard" />
+                        <Route element={<MyLearningPage />} path="/learning" />
+                        <Route element={<LessonPage />} path="/lessons/:lessonId" />
+                        <Route element={<ChallengePage />} path="/challenges/:challengeId" />
+                        <Route element={<AchievementsPage />} path="/achievements" />
+                        <Route element={<ProfilePage />} path="/profile" />
+                    </Route>
 
-                <Route element={<AuthPage mode="login" />} path="/login" />
-                <Route element={<AuthPage mode="register" />} path="/register" />
-            </Routes>
+                    <Route element={<AuthPage mode="login" />} path="/login" />
+                    <Route element={<AuthPage mode="register" />} path="/register" />
+                </Routes>
+            </Suspense>
         </>
     );
 }

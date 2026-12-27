@@ -30,4 +30,19 @@ export default defineConfig({
             ignored: ['**/storage/framework/views/**'],
         },
     },
+    build: {
+        rollupOptions: {
+            output: {
+                manualChunks(id) {
+                    if (id.includes('monaco-editor')) {
+                        return 'monaco';
+                    }
+
+                    if (/node_modules[\\/](react|react-dom|scheduler|react-router)/.test(id)) {
+                        return 'react-vendor';
+                    }
+                },
+            },
+        },
+    },
 });

@@ -1,14 +1,45 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { apiRequest, setUnauthorizedHandler } from '../api.js';
 
 const AuthContext = createContext(null);
+const STORAGE_KEY = 'questline.user';
+
+function readCachedUser() {
+    try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+
+        return raw ? JSON.parse(raw) : null;
+    } catch {
+        return null;
+    }
+}
+
+function writeCachedUser(user) {
+    try {
+        if (user) {
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
+        } else {
+            window.localStorage.removeItem(STORAGE_KEY);
+        }
+    } catch {
+        // Storage unavailable (private mode etc.) — auth still works, just without cache.
+    }
+}
 
 export function AuthProvider({ children }) {
-    const [user, setUser] = useState(null);
-    const [isLoading, setIsLoading] = useState(true);
+    const [user, setUser] = useState(readCachedUser);
+    const [isLoading, setIsLoading] = useState(() => readCachedUser() === null);
+
+    const updateUser = useCallback((nextUser) => {
+        setUser(nextUser);
+        writeCachedUser(nextUser);
+    }, []);
 
     useEffect(() => {
-        setUnauthorizedHandler(() => setUser(null));
+        setUnauthorizedHandler(() => {
+            writeCachedUser(null);
+            setUser(null);
+        });
 
         return () => {
             setUnauthorizedHandler(null);
@@ -20,13 +51,17 @@ export function AuthProvider({ children }) {
 
         apiRequest('/api/user')
             .then((response) => {
-                if (isMounted) {
+                if (isMounted && response?.user) {
                     setUser(response.user);
+                    writeCachedUser(response.user);
                 }
             })
-            .catch(() => {
-                if (isMounted) {
+            .catch((requestError) => {
+                // Only drop the cached user when the session is actually rejected;
+                // network/server hiccups keep the last known user on screen.
+                if (isMounted && requestError?.status === 401) {
                     setUser(null);
+                    writeCachedUser(null);
                 }
             })
             .finally(() => {
@@ -42,24 +77,27 @@ export function AuthProvider({ children }) {
 
     async function login(credentials) {
         const response = await apiRequest('/api/login', { method: 'POST', body: credentials });
-        setUser(response.user);
+        updateUser(response.user);
 
         return response.user;
     }
 
     async function register(details) {
         const response = await apiRequest('/api/register', { method: 'POST', body: details });
-        setUser(response.user);
+        updateUser(response.user);
 
         return response.user;
     }
 
     async function logout() {
         await apiRequest('/api/logout', { method: 'POST' });
-        setUser(null);
+        updateUser(null);
     }
 
-    const value = useMemo(() => ({ user, isLoading, login, register, logout, updateUser: setUser }), [user, isLoading]);
+    const value = useMemo(
+        () => ({ user, isLoading, login, register, logout, updateUser }),
+        [user, isLoading, updateUser],
+    );
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

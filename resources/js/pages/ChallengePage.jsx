@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import CodeEditor from '../components/CodeEditor.jsx';
+
+const CodeEditor = lazy(() => import('../components/CodeEditor.jsx'));
 import Icon from '../components/Icon.jsx';
 import Badge from '../components/ui/Badge.jsx';
 import Button, { ButtonLink } from '../components/ui/Button.jsx';
@@ -401,7 +402,15 @@ export default function ChallengePage() {
                         </div>
                     </div>
 
-                    <CodeEditor language={challenge.language} onChange={setSourceCode} value={sourceCode} />
+                    <Suspense
+                        fallback={
+                            <div className="editor-loading" role="status">
+                                Loading code editor…
+                            </div>
+                        }
+                    >
+                        <CodeEditor language={challenge.language} onChange={setSourceCode} value={sourceCode} />
+                    </Suspense>
 
                     <div className="editor-actions">
                         <span className="submission-count">

@@ -3,7 +3,6 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import Brand from '../components/Brand.jsx';
 import Icon from '../components/Icon.jsx';
 import Button from '../components/ui/Button.jsx';
-import LoadingState from '../components/ui/LoadingState.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const authBenefits = [
@@ -14,21 +13,13 @@ const authBenefits = [
 
 export default function AuthPage({ mode }) {
     const isRegister = mode === 'register';
-    const { user, isLoading, login, register } = useAuth();
+    const { user, login, register } = useAuth();
     const location = useLocation();
     const navigate = useNavigate();
     const [form, setForm] = useState({ name: '', email: '', password: '', password_confirmation: '' });
     const [error, setError] = useState('');
     const [fieldErrors, setFieldErrors] = useState({});
     const [isSubmitting, setIsSubmitting] = useState(false);
-
-    if (isLoading) {
-        return (
-            <main className="route-state" id="main-content">
-                <LoadingState className="route-state-panel" message="Checking your session…" />
-            </main>
-        );
-    }
 
     if (user) {
         return <Navigate replace to="/dashboard" />;
