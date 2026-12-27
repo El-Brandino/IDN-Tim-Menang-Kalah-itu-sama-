@@ -65,14 +65,18 @@ export default function Dashboard() {
                             <div className="progress-course-copy">
                                 <span aria-hidden="true" className="language-mark">→</span>
                                 <div>
-                                    <h3>{current.lesson_title}</h3>
-                                    <p>{current.course_title} · {current.progress_percentage}% complete</p>
+                                    <h3>{current.challenge_id ? current.challenge_title : current.lesson_title}</h3>
+                                    <p>{current.challenge_id ? `${current.lesson_title} · ` : ''}{current.course_title} · {current.progress_percentage}% complete</p>
                                 </div>
                             </div>
                             <div aria-label={`${current.progress_percentage}% complete`} className="progress-track" role="progressbar" aria-valuenow={current.progress_percentage} aria-valuemin="0" aria-valuemax="100">
                                 <span style={{ width: `${current.progress_percentage}%` }} />
                             </div>
-                            <Link className="button-secondary" to={`/lessons/${current.lesson_id}`}>Continue learning <Icon name="arrow" /></Link>
+                            {current.challenge_id ? (
+                                <Link className="button-secondary" to={`/challenges/${current.challenge_id}`}>Continue quest <Icon name="arrow" /></Link>
+                            ) : (
+                                <Link className="button-secondary" to={`/lessons/${current.lesson_id}`}>Continue learning <Icon name="arrow" /></Link>
+                            )}
                         </div>
                     ) : progress.length ? (
                         <div className="empty-learning completed-learning">
@@ -130,7 +134,15 @@ export default function Dashboard() {
             </section>
             <section aria-labelledby="achievement-heading" className="panel activity-panel">
                 <div className="panel-heading-row"><h2 className="panel-heading" id="achievement-heading">Achievements</h2><Link className="panel-kicker" to="/achievements">View all</Link></div>
-                {dashboard?.achievements?.length ? <div className="achievement-list">{dashboard.achievements.map((achievement) => <div className="achievement-item" key={achievement.id}><strong>{achievement.name}</strong><span>{achievement.description}</span></div>)}</div> : <div className="activity-empty">Complete lessons and coding challenges to earn achievements.</div>}
+                {isLoading ? (
+                    <div aria-live="polite" className="activity-empty">Loading achievements…</div>
+                ) : error ? (
+                    <div className="activity-empty">Achievements are temporarily unavailable.</div>
+                ) : dashboard?.achievements?.length ? (
+                    <div className="achievement-list">{dashboard.achievements.map((achievement) => <div className="achievement-item" key={achievement.id}><strong>{achievement.name}</strong><span>{achievement.description}</span></div>)}</div>
+                ) : (
+                    <div className="activity-empty">Complete lessons and coding challenges to earn achievements.</div>
+                )}
             </section>
         </main>
     );

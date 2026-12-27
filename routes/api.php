@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\LessonController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProgressController;
 use App\Http\Controllers\Api\RunnerHealthController;
+use App\Http\Controllers\Api\SubmissionController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('throttle:10,1')->group(function (): void {
@@ -28,9 +29,11 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/profile', [ProfileController::class, 'show'])->name('api.profile.show');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('api.profile.update');
     Route::get('/achievements', [AchievementController::class, 'index'])->name('api.achievements.index');
-    Route::get('/lessons/{lesson}', [LessonController::class, 'show'])->name('api.lessons.show');
-    Route::post('/lessons/{lesson}/complete', [LessonController::class, 'complete'])->name('api.lessons.complete');
-    Route::get('/challenges/{challenge}', [ChallengeController::class, 'show'])->middleware('throttle:10,1')->name('api.challenges.show');
-    Route::post('/challenges/{challenge}/run', [ChallengeController::class, 'run'])->middleware('throttle:5,1')->name('api.challenges.run');
+    Route::get('/submissions', [SubmissionController::class, 'index'])->name('api.submissions.index');
+    Route::get('/submissions/{submission}', [SubmissionController::class, 'show'])->whereNumber('submission')->name('api.submissions.show');
+    Route::get('/lessons/{lesson}', [LessonController::class, 'show'])->whereNumber('lesson')->name('api.lessons.show');
+    Route::post('/lessons/{lesson}/complete', [LessonController::class, 'complete'])->whereNumber('lesson')->name('api.lessons.complete');
+    Route::get('/challenges/{challenge}', [ChallengeController::class, 'show'])->whereNumber('challenge')->middleware('throttle:10,1')->name('api.challenges.show');
+    Route::post('/challenges/{challenge}/run', [ChallengeController::class, 'run'])->whereNumber('challenge')->middleware('throttle:5,1')->name('api.challenges.run');
     Route::get('/runner/health', [RunnerHealthController::class, 'show'])->middleware('throttle:2,1')->name('api.runner.health');
 });

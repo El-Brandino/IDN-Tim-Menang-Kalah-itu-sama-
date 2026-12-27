@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import Brand from './Brand.jsx';
 import Icon from './Icon.jsx';
 import ProtectedRoute from './ProtectedRoute.jsx';
@@ -86,9 +86,12 @@ function NotFound() {
 }
 
 export default function App() {
+    const location = useLocation();
+    const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
+
     return (
         <div className="app-shell">
-            <Navigation />
+            {!isAuthPage && <Navigation />}
             <Routes>
                 <Route element={<Navigate replace to="/dashboard" />} path="/" />
                 <Route element={<ProtectedRoute><Dashboard /></ProtectedRoute>} path="/dashboard" />

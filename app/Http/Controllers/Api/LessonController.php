@@ -8,6 +8,7 @@ use App\Http\Resources\CourseProgressResource;
 use App\Http\Resources\LessonResource;
 use App\Models\Lesson;
 use App\Models\User;
+use App\Services\ChallengeRequiredException;
 use App\Services\CompleteLessonService;
 use App\Services\LearningPathService;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,7 +26,7 @@ class LessonController extends Controller
             ->where('is_published', true)
             ->with([
                 'chapter.course',
-                'challenges' => fn (Relation $challenges) => $challenges->where('is_published', true)->select(['id', 'lesson_id', 'title'])->with(['userProgress' => fn (Relation $progress) => $progress->whereBelongsTo($user)]),
+                'challenges' => fn (Relation $challenges) => $challenges->where('is_published', true)->orderBy('id')->select(['id', 'lesson_id', 'title'])->with(['userProgress' => fn (Relation $progress) => $progress->whereBelongsTo($user)]),
                 'userProgress' => fn (Relation $progress) => $progress->whereBelongsTo($user),
             ])
             ->whereHas('chapter', fn (Builder $chapter) => $chapter
@@ -56,11 +57,18 @@ class LessonController extends Controller
             return response()->json(['message' => 'Complete the previous lesson to unlock this one.', 'error_code' => 'lesson_locked'], 403);
         }
 
-        $result = $completion->complete($user, $lesson);
+        try {
+            $result = $completion->complete($user, $lesson);
+        } catch (ChallengeRequiredException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+                'error_code' => 'challenge_required',
+            ], 422);
+        }
 
         $lesson->load([
             'userProgress' => fn (Relation $progress) => $progress->whereBelongsTo($user),
-            'challenges' => fn (Relation $challenges) => $challenges->where('is_published', true)->select(['id', 'lesson_id', 'title'])->with(['userProgress' => fn (Relation $progress) => $progress->whereBelongsTo($user)]),
+            'challenges' => fn (Relation $challenges) => $challenges->where('is_published', true)->orderBy('id')->select(['id', 'lesson_id', 'title'])->with(['userProgress' => fn (Relation $progress) => $progress->whereBelongsTo($user)]),
         ]);
         $result['course_progress']->load('course');
         $this->attachNavigation($lesson, $learningPath);

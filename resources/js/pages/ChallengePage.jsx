@@ -4,6 +4,24 @@ import CodeEditor from '../components/CodeEditor.jsx';
 import Icon from '../components/Icon.jsx';
 import { apiRequest } from '../api.js';
 
+const languageConfig = {
+    python: { name: 'Python', runtime: 'Python 3', filename: 'solution.py' },
+    javascript: { name: 'JavaScript', runtime: 'JavaScript (Node.js)', filename: 'solution.js' },
+    'html-css': { name: 'HTML & CSS', runtime: 'HTML & CSS', filename: 'solution.html' },
+};
+
+function languageDetails(language) {
+    if (languageConfig[language]) {
+        return languageConfig[language];
+    }
+
+    const name = language
+        ? language.replace(/[-_]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
+        : 'Code';
+
+    return { name, runtime: name, filename: 'solution.txt' };
+}
+
 function QuestGrid({ config, completed }) {
     const grid = config?.grid ?? { rows: 3, columns: 5, start: 10, goal: 4, path: [10, 9, 8, 3, 4] };
     const path = new Set(grid.path ?? []);
@@ -41,6 +59,9 @@ export default function ChallengePage() {
         let active = true;
         setIsLoading(true);
         setLoadError(null);
+        setResult(null);
+        setRunError(null);
+        setHintCount(0);
         apiRequest(`/api/challenges/${challengeId}`)
             .then((response) => {
                 if (active) {
@@ -58,6 +79,35 @@ export default function ChallengePage() {
         return () => { active = false; };
     }, [challengeId, loadAttempt]);
 
+    function applyProgress(response) {
+        if (!response) {
+            return;
+        }
+
+        setChallenge((current) => {
+            if (!current) {
+                return current;
+            }
+
+            const progress = { ...current.progress };
+
+            if (typeof response.attempts === 'number') {
+                progress.attempts = response.attempts;
+            }
+
+            if (typeof response.best_score === 'number') {
+                progress.best_score = response.best_score;
+            }
+
+            if (response.challenge_completed) {
+                progress.status = 'completed';
+                progress.completed = true;
+            }
+
+            return { ...current, progress };
+        });
+    }
+
     async function runCode() {
         setRunError(null);
         setResult(null);
@@ -69,16 +119,18 @@ export default function ChallengePage() {
                 body: { source_code: sourceCode },
             });
             setResult(response);
-            if (response.challenge_completed) {
-                setChallenge((current) => ({
-                    ...current,
-                    progress: { ...current.progress, status: 'completed', completed: true },
-                }));
-            }
+            applyProgress(response);
         } catch (error) {
+            applyProgress(error.payload);
             setRunError({ code: error.code, message: error.message, retryable: error.retryable });
         } finally {
             setIsRunning(false);
+        }
+    }
+
+    function resetCode() {
+        if (challenge) {
+            setSourceCode(challenge.starter_code);
         }
     }
 
@@ -101,6 +153,8 @@ export default function ChallengePage() {
     }
 
     const completed = Boolean(challenge.progress?.completed);
+    const language = languageDetails(challenge.language);
+    const starterCode = challenge.starter_code ?? '';
     const hints = challenge.hints ?? [];
     const executionStatus = isRunning ? 'running' : result?.execution_status ?? runError?.code ?? null;
     const executionLabels = {
@@ -126,7 +180,7 @@ export default function ChallengePage() {
             <Link className="detail-back" to={`/lessons/${challenge.lesson.id}`}><Icon name="back" /> Back to lesson</Link>
             <div className="challenge-heading">
                 <div>
-                    <span className="eyebrow"><span className="eyebrow-dot" /> {challenge.lesson.course_title} · Python quest</span>
+                    <span className="eyebrow"><span className="eyebrow-dot" /> {challenge.lesson.course_title} · {language.name} quest</span>
                     <h1 className="page-title">{challenge.title}</h1>
                     <p className="page-subtitle">{challenge.instructions}</p>
                 </div>
@@ -150,11 +204,14 @@ export default function ChallengePage() {
                 </section>
 
                 <section className="panel editor-panel">
-                    <div className="editor-toolbar"><div><span className="editor-file-dot" /> solution.py</div><span>Python 3</span></div>
+                    <div className="editor-toolbar"><div><span className="editor-file-dot" /> {language.filename}</div><span>{language.runtime}</span></div>
                     <CodeEditor language={challenge.language} onChange={setSourceCode} value={sourceCode} />
                     <div className="editor-actions">
                         <span className="submission-count">Attempts: {challenge.progress?.attempts ?? 0}</span>
-                        <button className="button-primary run-button" disabled={isRunning} onClick={runCode} type="button">{isRunning ? 'Running tests…' : 'Run code'} <Icon name="arrow" /></button>
+                        <div className="editor-button-group">
+                            <button className="button-secondary editor-reset-button" disabled={isRunning || sourceCode === starterCode} onClick={resetCode} type="button">Reset code</button>
+                            <button className="button-primary run-button" disabled={isRunning} onClick={runCode} type="button">{isRunning ? 'Running tests…' : 'Run code'} <Icon name="arrow" /></button>
+                        </div>
                     </div>
                     <div aria-live="polite" className={`run-console${result?.execution_status === 'accepted' ? ' console-success' : ''}${unavailable ? ' console-unavailable' : ''}`}>
                         <div className="console-heading">
@@ -170,10 +227,28 @@ export default function ChallengePage() {
                             <p className="console-error">{runError.message}</p>
                             {runError.retryable && <button className="button-secondary retry-button" disabled={isRunning} onClick={runCode} type="button">Retry execution</button>}
                         </>}
-                        {result?.challenge_completed && <p className="console-success-message">Quest complete. {result.xp_earned > 0 ? `+${result.xp_earned} XP earned.` : 'Progress saved.'}</p>}
+                        {result?.challenge_completed && result?.execution_status === 'accepted' && <p className="console-success-message">Quest complete. {result.xp_earned > 0 ? `+${result.xp_earned} XP earned.` : 'Progress saved.'}</p>}
                     </div>
                 </section>
             </div>
+
+            {completed && (
+                <section aria-live="polite" className="panel quest-complete-panel">
+                    <div className="quest-complete-copy">
+                        <span className="eyebrow"><span className="eyebrow-dot" /> Quest completed</span>
+                        <h2>{result?.challenge_completed && result.xp_earned > 0 ? `Quest completed · +${result.xp_earned} XP` : 'Quest completed'}</h2>
+                        {challenge.lesson.learning_objective && (
+                            <p><strong>Concept used:</strong> {challenge.lesson.learning_objective}</p>
+                        )}
+                    </div>
+                    <div className="quest-complete-actions">
+                        {result?.next_lesson && (
+                            <Link className="button-primary" to={`/lessons/${result.next_lesson.id}`}>Next lesson <Icon name="arrow" /></Link>
+                        )}
+                        <Link className="button-secondary" to={`/courses/${challenge.lesson.course_id}`}>Back to course</Link>
+                    </div>
+                </section>
+            )}
         </main>
     );
 }

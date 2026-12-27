@@ -10,7 +10,7 @@ class RunnerHealthController extends Controller
 {
     public function show(Judge0HealthCheckService $health): JsonResponse
     {
-        $result = $health->check();
+        $result = $health->check(fresh: true);
         $retryable = in_array($result['status'], ['timeout', 'connection_failure', 'provider_error'], true);
 
         return response()->json([

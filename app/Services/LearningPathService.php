@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Challenge;
 use App\Models\Chapter;
 use App\Models\Course;
 use App\Models\Lesson;
@@ -85,7 +86,24 @@ class LearningPathService
 
     public function continueLesson(UserCourseProgress $progress, User $user): ?Lesson
     {
+        $target = $this->continueTarget($progress, $user);
+
+        return $target['lesson'] ?? null;
+    }
+
+    /**
+     * Determine the next actionable item for a course: an unfinished lesson when available,
+     * otherwise an unsolved published challenge for a completed lesson.
+     *
+     * @return array{lesson: Lesson, challenge: ?Challenge}|null
+     */
+    public function continueTarget(UserCourseProgress $progress, User $user): ?array
+    {
         $course = $progress->course;
+        if ($course === null) {
+            return null;
+        }
+
         $lessons = $this->orderedLessons($course);
         $lastLesson = $progress->lastLesson;
 
@@ -95,7 +113,7 @@ class LearningPathService
                 ->where('status', 'completed')
                 ->exists();
             if (! $lastLessonCompleted) {
-                return $lastLesson;
+                return ['lesson' => $lastLesson, 'challenge' => null];
             }
         }
 
@@ -105,7 +123,20 @@ class LearningPathService
                 ->where('status', 'completed')
                 ->exists();
             if (! $completed && $this->isLessonUnlocked($user, $lesson)) {
-                return $lesson;
+                return ['lesson' => $lesson, 'challenge' => null];
+            }
+        }
+
+        foreach ($lessons as $lesson) {
+            $challenges = $lesson->challenges()->where('is_published', true)->orderBy('id')->get();
+            foreach ($challenges as $challenge) {
+                $completed = $user->challengeProgress()
+                    ->where('challenge_id', $challenge->getKey())
+                    ->where('status', 'completed')
+                    ->exists();
+                if (! $completed) {
+                    return ['lesson' => $lesson, 'challenge' => $challenge];
+                }
             }
         }
 

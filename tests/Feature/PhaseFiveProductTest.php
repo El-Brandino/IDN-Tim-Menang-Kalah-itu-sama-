@@ -3,11 +3,17 @@
 namespace Tests\Feature;
 
 use App\Models\Achievement;
+use App\Models\Challenge;
+use App\Models\Chapter;
 use App\Models\Course;
+use App\Models\Lesson;
 use App\Models\User;
+use App\Services\CompleteChallengeService;
 use Database\Seeders\AchievementSeeder;
 use Database\Seeders\CourseSeeder;
+use Database\Seeders\PythonChallengeSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class PhaseFiveProductTest extends TestCase
@@ -83,5 +89,86 @@ class PhaseFiveProductTest extends TestCase
         $this->getJson('/api/progress')->assertOk()->assertJsonPath('data.0.progress_percentage', 100)->assertJsonPath('data.0.status', 'completed');
         $this->getJson('/api/dashboard')->assertOk()->assertJsonPath('courses_completed', 1)->assertJsonPath('continue_learning', null);
         $this->assertDatabaseHas('user_achievements', ['user_id' => $user->id, 'achievement_id' => Achievement::query()->where('slug', 'course-graduate')->value('id')]);
+    }
+
+    public function test_publishing_challenges_recalculates_progress_and_points_dashboard_to_pending_quest(): void
+    {
+        config(['judge0.enabled' => true, 'judge0.verified' => true]);
+        Http::preventStrayRequests();
+        Http::fake(['https://ce.judge0.com/languages/71' => Http::response(['id' => 71])]);
+        $user = User::factory()->create();
+        $lessons = Course::query()->where('slug', 'python-fundamentals')->firstOrFail()->lessons()->orderBy('lessons.order_number')->get();
+        $this->actingAs($user);
+        foreach ($lessons as $lesson) {
+            $this->postJson('/api/lessons/'.$lesson->id.'/complete')->assertOk();
+        }
+        $this->getJson('/api/dashboard')->assertOk()->assertJsonPath('continue_learning', null);
+        $this->assertDatabaseHas('user_course_progress', ['user_id' => $user->id, 'progress_percentage' => 100, 'status' => 'completed']);
+
+        app(PythonChallengeSeeder::class)->run();
+
+        $challenge = Challenge::query()->where('title', 'Restore the energy cell')->firstOrFail();
+        $this->assertTrue($challenge->is_published);
+        $this->getJson('/api/dashboard')
+            ->assertOk()
+            ->assertJsonPath('continue_learning.lesson_id', $lessons[0]->id)
+            ->assertJsonPath('continue_learning.challenge_id', $challenge->id)
+            ->assertJsonPath('continue_learning.challenge_title', 'Restore the energy cell');
+        $this->assertDatabaseHas('user_course_progress', ['user_id' => $user->id, 'progress_percentage' => 62, 'status' => 'in_progress']);
+    }
+
+    public function test_problem_solver_achievement_unlocks_after_three_completed_challenges(): void
+    {
+        $user = User::factory()->create();
+        $service = app(CompleteChallengeService::class);
+
+        foreach (Challenge::factory()->count(3)->create() as $challenge) {
+            $service->complete($user, $challenge, 100);
+        }
+
+        $this->assertDatabaseHas('user_achievements', [
+            'user_id' => $user->id,
+            'achievement_id' => Achievement::query()->where('slug', 'problem-solver')->value('id'),
+        ]);
+    }
+
+    public function test_unpublished_chapter_lessons_do_not_count_toward_course_totals_or_progress(): void
+    {
+        $user = User::factory()->create();
+        $python = Course::query()->where('slug', 'python-fundamentals')->firstOrFail();
+        $hiddenChapter = Chapter::factory()->create([
+            'course_id' => $python->id,
+            'order_number' => 2,
+            'is_published' => false,
+        ]);
+        $hiddenLesson = Lesson::factory()->create([
+            'chapter_id' => $hiddenChapter->id,
+            'order_number' => 1,
+            'is_published' => true,
+        ]);
+        $unpublishedCourse = Course::factory()->create(['is_published' => false]);
+        $unpublishedChapter = Chapter::factory()->create(['course_id' => $unpublishedCourse->id, 'is_published' => true]);
+        Lesson::factory()->create(['chapter_id' => $unpublishedChapter->id, 'is_published' => true]);
+
+        $this->actingAs($user);
+
+        $this->getJson("/api/courses/{$python->id}")
+            ->assertOk()
+            ->assertJsonPath('data.lessons_count', 5)
+            ->assertJsonPath('data.chapters_count', 1);
+        $this->getJson("/api/courses/{$python->id}/chapters")->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson("/api/courses/{$unpublishedCourse->id}")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'coming_soon')
+            ->assertJsonPath('data.lessons_available', false)
+            ->assertJsonPath('data.lessons_count', 0)
+            ->assertJsonPath('data.chapters_count', 0);
+        $this->getJson("/api/courses/{$unpublishedCourse->id}/chapters")->assertOk()->assertJsonCount(0, 'data');
+
+        $lesson = $python->lessons()->orderBy('lessons.order_number')->firstOrFail();
+        $this->postJson("/api/lessons/{$lesson->id}/complete")->assertOk()->assertJsonPath('course_progress.progress_percentage', 20);
+
+        $user->lessonProgress()->create(['lesson_id' => $hiddenLesson->id, 'status' => 'completed', 'completed_at' => now()]);
+        $this->postJson("/api/lessons/{$lesson->id}/complete")->assertOk()->assertJsonPath('course_progress.progress_percentage', 20);
     }
 }

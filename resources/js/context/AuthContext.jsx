@@ -1,11 +1,19 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { apiRequest } from '../api.js';
+import { apiRequest, setUnauthorizedHandler } from '../api.js';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        setUnauthorizedHandler(() => setUser(null));
+
+        return () => {
+            setUnauthorizedHandler(null);
+        };
+    }, []);
 
     useEffect(() => {
         let isMounted = true;

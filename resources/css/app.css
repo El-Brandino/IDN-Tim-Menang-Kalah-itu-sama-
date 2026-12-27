@@ -980,7 +980,21 @@ a {
 .lesson-action-group {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 9px;
+}
+
+.lesson-quest-links {
+    display: grid;
+    gap: 8px;
+    justify-items: end;
+}
+
+.lesson-quest-summary {
+    margin: 10px 0 0;
+    color: var(--color-quest-muted);
+    font-size: 11px;
 }
 
 .challenge-page {
@@ -1618,6 +1632,11 @@ a {
         align-items: stretch;
         flex-direction: column-reverse;
     }
+
+    .lesson-quest-links {
+        width: 100%;
+        justify-items: stretch;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1657,3 +1676,100 @@ a {
 .profile-stat span { color: #94a3b8; font-size: 11px; }
 .profile-nav-link { padding-left: 3px; padding-right: 3px; }
 @media (max-width: 760px) { .profile-layout { grid-template-columns: 1fr; } .lesson-navigation { align-items: stretch; flex-direction: column; } }
+
+.activity-list {
+    display: grid;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.activity-list .activity-empty {
+    margin-top: 0;
+}
+
+.editor-actions {
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.editor-button-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.editor-reset-button {
+    min-height: 34px;
+    padding: 0 12px;
+    cursor: pointer;
+}
+
+.editor-reset-button:disabled {
+    cursor: default;
+    opacity: 0.55;
+}
+
+.editor-loading {
+    display: flex;
+    min-height: 360px;
+    align-items: center;
+    justify-content: center;
+    background: #0d1117;
+    color: #708098;
+    font-family: var(--font-mono);
+    font-size: 11px;
+}
+
+.quest-complete-panel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    margin-top: 18px;
+    padding: 20px 22px;
+    border-color: #2d6044;
+    background: #0d1b14;
+}
+
+.quest-complete-copy {
+    display: grid;
+    gap: 8px;
+}
+
+.quest-complete-copy h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.quest-complete-copy p {
+    margin: 0;
+    color: #b7c4d6;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.quest-complete-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 9px;
+}
+
+.profile-field small {
+    color: #fca5a5;
+    font-size: 11px;
+}
+
+.profile-field input[aria-invalid='true'] {
+    border-color: #71343e;
+}
+
+@media (max-width: 760px) {
+    .quest-complete-panel {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}

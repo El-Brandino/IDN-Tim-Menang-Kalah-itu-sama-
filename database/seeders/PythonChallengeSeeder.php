@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Course;
 use App\Services\Judge0HealthCheckService;
+use App\Services\RecalculateCourseProgressService;
 use Illuminate\Database\Seeder;
 
 class PythonChallengeSeeder extends Seeder
@@ -80,5 +81,7 @@ class PythonChallengeSeeder extends Seeder
                 );
             }
         }
+
+        app(RecalculateCourseProgressService::class)->recalculateForCourse($python);
     }
 }

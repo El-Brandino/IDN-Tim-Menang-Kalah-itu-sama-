@@ -22,6 +22,8 @@ class ChallengeResource extends JsonResource
             'lesson' => [
                 'id' => $this->lesson->id,
                 'title' => $this->lesson->title,
+                'learning_objective' => $this->lesson->learning_objective,
+                'course_id' => $this->lesson->chapter->course->id,
                 'course_title' => $this->lesson->chapter->course->title,
             ],
             'progress' => $this->whenLoaded('userProgress', function (): array {

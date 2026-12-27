@@ -3,6 +3,24 @@ import { Link, useParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { apiRequest } from '../api.js';
 
+function challengeStatus(lesson) {
+    const challenges = lesson.challenges ?? (lesson.challenge ? [lesson.challenge] : []);
+
+    if (challenges.length === 0) {
+        return null;
+    }
+
+    const completed = challenges.filter((challenge) => challenge.completed).length;
+
+    if (challenges.length === 1) {
+        return completed === 1 ? 'Challenge completed' : 'Challenge available';
+    }
+
+    return completed === challenges.length
+        ? `All ${challenges.length} challenges completed`
+        : `${completed}/${challenges.length} challenges completed`;
+}
+
 export default function CourseDetail() {
     const { slug: courseId } = useParams();
     const [course, setCourse] = useState(null);
@@ -59,7 +77,9 @@ export default function CourseDetail() {
         );
     }
 
-    const nextLesson = lessons.find((lesson) => !lesson.locked && !lesson.completed) ?? lessons.find((lesson) => !lesson.locked);
+    const nextLesson = lessons.find((lesson) => !lesson.locked && !lesson.completed) ?? null;
+    const firstUnlockedLesson = lessons.find((lesson) => !lesson.locked) ?? null;
+    const allCompleted = lessons.length > 0 && lessons.every((lesson) => lesson.completed);
     const objectives = [...new Set(lessons.map((lesson) => lesson.learning_objective).filter(Boolean))];
     const percentage = course.progress_percentage ?? 0;
 
@@ -88,13 +108,17 @@ export default function CourseDetail() {
                             <div className="chapter-title-row"><span className="chapter-index">{String(chapter.order_number).padStart(2, '0')}</span><h3>{chapter.title}</h3><span className="panel-kicker">{chapter.lessons_completed}/{chapter.lessons_total} · {chapter.status.replace('_', ' ')}</span></div>
                             {chapter.description && <p className="chapter-description">{chapter.description}</p>}
                             <div className="concept-list">
-                                {chapter.lessons.map((lesson) => (
-                                    <div aria-disabled={lesson.locked} className={`concept-row lesson-row${lesson.locked ? ' lesson-locked' : ''}`} key={lesson.id}>
-                                        <span className="concept-number">{String(lesson.order_number).padStart(2, '0')}</span>
-                                        <div className="lesson-row-copy"><div className="concept-name">{lesson.title}</div><div className="concept-note">{lesson.locked ? 'Complete the previous lesson to unlock this one.' : lesson.learning_objective}</div>{lesson.challenge && <span className="lesson-challenge-status">{lesson.challenge.completed ? 'Challenge completed' : 'Challenge available'}</span>}</div>
-                                        {lesson.locked ? <span className="panel-kicker">Locked</span> : lesson.completed ? <span aria-label="Completed" className="lesson-completed"><Icon name="check" /></span> : <Link aria-label={`Open ${lesson.title}`} className="lesson-open-icon" to={`/lessons/${lesson.id}`}><Icon name="arrow" /></Link>}
-                                    </div>
-                                ))}
+                                {chapter.lessons.map((lesson) => {
+                                    const status = challengeStatus(lesson);
+
+                                    return (
+                                        <div aria-disabled={lesson.locked} className={`concept-row lesson-row${lesson.locked ? ' lesson-locked' : ''}`} key={lesson.id}>
+                                            <span className="concept-number">{String(lesson.order_number).padStart(2, '0')}</span>
+                                            <div className="lesson-row-copy"><div className="concept-name">{lesson.title}</div><div className="concept-note">{lesson.locked ? 'Complete the previous lesson to unlock this one.' : lesson.learning_objective}</div>{status && <span className="lesson-challenge-status">{status}</span>}</div>
+                                            {lesson.locked ? <span className="panel-kicker">Locked</span> : lesson.completed ? <span aria-label="Completed" className="lesson-completed"><Icon name="check" /></span> : <Link aria-label={`Open ${lesson.title}`} className="lesson-open-icon" to={`/lessons/${lesson.id}`}><Icon name="arrow" /></Link>}
+                                        </div>
+                                    );
+                                })}
                             </div>
                         </div>
                     )) : (
@@ -113,7 +137,9 @@ export default function CourseDetail() {
                             : 'Lessons are ready to study. Coding quests will open after the execution service is verified.'
                         : 'Lessons and coding quests are being prepared for this course.'}</p>
                     {nextLesson ? (
-                        <Link className="button-secondary" to={`/lessons/${course.last_lesson_id && lessons.some((lesson) => lesson.id === course.last_lesson_id && !lesson.locked) ? course.last_lesson_id : nextLesson.id}`}>{course.progress_percentage ? 'Continue learning' : 'Start learning'} <Icon name="arrow" /></Link>
+                        <Link className="button-secondary" to={`/lessons/${nextLesson.id}`}>{percentage > 0 ? 'Continue learning' : 'Start learning'} <Icon name="arrow" /></Link>
+                    ) : allCompleted && firstUnlockedLesson ? (
+                        <Link className="button-secondary" to={`/lessons/${firstUnlockedLesson.id}`}>Review completed lessons <Icon name="arrow" /></Link>
                     ) : (
                         <button aria-disabled="true" className="button-secondary" disabled type="button">Lessons not available yet</button>
                     )}

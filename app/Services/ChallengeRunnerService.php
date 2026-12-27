@@ -19,6 +19,7 @@ class ChallengeRunnerService
             throw new RunnerException('runner_disabled', 'Code execution is temporarily unavailable.', 'runner_unavailable');
         }
 
+        $languageId = $this->languageId((string) $challenge->language);
         $testCases = $challenge->testCases()->get();
         if ($testCases->isEmpty()) {
             throw new RunnerException('challenge_not_configured', 'This challenge is not configured for execution.', 'runner_protocol_error', 422, false);
@@ -32,8 +33,9 @@ class ChallengeRunnerService
         $deadline = microtime(true) + (int) config('judge0.total_execution_timeout');
 
         foreach ($testCases as $testCase) {
-            $result = $this->execute($sourceCode, $testCase->input_data, $deadline);
-            $totalTime += (int) ($result['time'] ?? 0);
+            $result = $this->execute($sourceCode, $languageId, $testCase->input_data, $deadline);
+            $time = $result['time'] ?? null;
+            $totalTime += is_numeric($time) ? (int) round(((float) $time) * 1000) : 0;
             $statusId = (int) data_get($result, 'status.id', 0);
 
             if ($statusId !== 3) {
@@ -94,8 +96,19 @@ class ChallengeRunnerService
         ];
     }
 
+    private function languageId(string $language): int
+    {
+        $languageId = config('judge0.languages.'.$language);
+
+        if (! is_numeric($languageId) || (int) $languageId <= 0) {
+            throw new RunnerException('challenge_language_unsupported', 'This challenge language is not supported by the runner.', 'runner_protocol_error', 422, false);
+        }
+
+        return (int) $languageId;
+    }
+
     /** @return array<string, mixed> */
-    private function execute(string $sourceCode, ?string $input, float $deadline): array
+    private function execute(string $sourceCode, int $languageId, ?string $input, float $deadline): array
     {
         $baseUrl = rtrim((string) config('judge0.url'), '/');
 
@@ -104,7 +117,7 @@ class ChallengeRunnerService
             $submission = $this->request(timeout: min((int) config('judge0.submission_timeout'), $remaining))
                 ->post($baseUrl.'/submissions?base64_encoded=false&wait=false', [
                     'source_code' => $sourceCode,
-                    'language_id' => config('judge0.python_language_id'),
+                    'language_id' => $languageId,
                     'stdin' => $input,
                     'cpu_time_limit' => config('judge0.cpu_time_limit'),
                     'cpu_extra_time' => 0.5,
@@ -121,7 +134,7 @@ class ChallengeRunnerService
                 throw new RunnerException('runner_token_missing', 'The code execution provider did not accept the submission.', 'runner_protocol_error', 502);
             }
 
-            for ($attempt = 0; $attempt < (int) config('judge0.poll_attempts'); $attempt++) {
+            for ($attempt = 0; $attempt < $this->pollAttempts(); $attempt++) {
                 $remaining = $this->remainingSeconds($deadline);
                 usleep(min((int) config('judge0.poll_interval_microseconds'), $remaining * 1000000));
                 $remaining = $this->remainingSeconds($deadline);
@@ -156,6 +169,17 @@ class ChallengeRunnerService
         }
 
         throw new RunnerException('runner_poll_timeout', 'The code execution provider did not finish in time.', 'runner_timeout', 504);
+    }
+
+    private function pollAttempts(): int
+    {
+        $configured = max(1, (int) config('judge0.poll_attempts'));
+        $interval = max(0, (int) config('judge0.poll_interval_microseconds'));
+        $windowAttempts = $interval > 0
+            ? (int) ceil(((int) config('judge0.total_execution_timeout') * 1_000_000) / $interval) + 2
+            : 1;
+
+        return max($configured, $windowAttempts);
     }
 
     private function assertProviderResponse(Response $response, string $phase): void

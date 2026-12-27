@@ -32,6 +32,35 @@ class QuestLineLearningTest extends TestCase
             ->assertJsonPath('user.email', 'ari@example.com');
     }
 
+    public function test_authentication_is_stateful_for_the_current_application_host(): void
+    {
+        $host = 'http://idn-questline.test';
+
+        $this->withHeader('Origin', $host)
+            ->postJson($host.'/api/register', [
+                'name' => 'Host Learner',
+                'email' => 'host@example.com',
+                'password' => 'questline-password',
+                'password_confirmation' => 'questline-password',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('user.email', 'host@example.com');
+
+        $this->withHeader('Origin', $host)
+            ->getJson($host.'/api/user')
+            ->assertOk()
+            ->assertJsonPath('user.email', 'host@example.com');
+
+        $this->withHeader('Origin', $host)->postJson($host.'/api/logout')->assertNoContent();
+        $this->assertGuest('web');
+
+        $this->withHeader('Origin', $host)
+            ->postJson($host.'/api/login', ['email' => 'host@example.com', 'password' => 'questline-password'])
+            ->assertOk()
+            ->assertJsonPath('user.email', 'host@example.com');
+        $this->assertAuthenticated('web');
+    }
+
     public function test_a_user_can_log_in_and_log_out(): void
     {
         $user = User::factory()->create();
@@ -53,6 +82,8 @@ class QuestLineLearningTest extends TestCase
         $this->getJson('/api/progress')->assertUnauthorized();
         $this->getJson('/api/lessons/1')->assertUnauthorized();
         $this->postJson('/api/lessons/1/complete')->assertUnauthorized();
+        $this->getJson('/api/challenges/1')->assertUnauthorized();
+        $this->getJson('/api/submissions')->assertUnauthorized();
     }
 
     public function test_courses_and_their_published_chapters_and_lessons_are_retrievable(): void
@@ -63,7 +94,10 @@ class QuestLineLearningTest extends TestCase
         $this->getJson('/api/courses')
             ->assertOk()
             ->assertJsonCount(3, 'data')
-            ->assertJsonPath('data.0.title', 'HTML & CSS Fundamentals');
+            ->assertJsonPath('data.0.title', 'Python Fundamentals')
+            ->assertJsonPath('data.0.is_published', true)
+            ->assertJsonPath('data.1.title', 'HTML & CSS Fundamentals')
+            ->assertJsonPath('data.2.title', 'JavaScript Fundamentals');
 
         $this->getJson("/api/courses/{$python->id}")
             ->assertOk()
@@ -130,6 +164,25 @@ class QuestLineLearningTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.progress_percentage', 20)
             ->assertJsonPath('data.0.course.title', 'Python Fundamentals');
+    }
+
+    public function test_locked_lessons_expose_the_learning_objective_but_hide_lesson_content(): void
+    {
+        app(CourseSeeder::class)->run();
+        $user = User::factory()->create();
+        $python = Course::query()->where('slug', 'python-fundamentals')->firstOrFail();
+        $lessons = $python->lessons()->orderBy('lessons.order_number')->get();
+        $this->actingAs($user);
+
+        $response = $this->getJson("/api/courses/{$python->id}/chapters")
+            ->assertOk()
+            ->assertJsonPath('data.0.lessons.1.locked', true)
+            ->assertJsonPath('data.0.lessons.1.learning_objective', $lessons[1]->learning_objective);
+
+        $lockedLesson = collect($response->json('data.0.lessons'))->firstWhere('id', $lessons[1]->id);
+        $this->assertArrayNotHasKey('content', $lockedLesson);
+        $this->assertArrayNotHasKey('example_code', $lockedLesson);
+        $this->assertArrayNotHasKey('expected_output', $lockedLesson);
     }
 
     public function test_challenge_progress_records_attempts_and_awards_xp_only_once(): void

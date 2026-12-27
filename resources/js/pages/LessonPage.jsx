@@ -66,12 +66,21 @@ export default function LessonPage() {
         );
     }
 
+    const coursePath = lesson.course ? `/courses/${lesson.course.id}` : '/courses';
+    const challenges = lesson.challenges ?? (lesson.challenge ? [lesson.challenge] : []);
+    const completedChallenges = challenges.filter((challenge) => challenge.completed).length;
+
     return (
         <main className="page-wrap lesson-page">
-            <Link className="detail-back" to="/courses"><Icon name="back" /> Back to courses</Link>
+            <Link className="detail-back" to={coursePath}><Icon name="back" /> Back to course</Link>
             <span className="eyebrow"><span className="eyebrow-dot" /> Lesson {lesson.order_number}</span>
             <h1 className="page-title">{lesson.title}</h1>
             <p className="page-subtitle lesson-objective">{lesson.learning_objective}</p>
+            {challenges.length > 1 && (
+                <p className="lesson-quest-summary">
+                    Coding quests: {completedChallenges}/{challenges.length} completed. Complete every quest to finish this lesson.
+                </p>
+            )}
 
             {lesson.completed && <div aria-live="polite" className="success-banner"><Icon name="check" /> Lesson completed. Your course progress has been saved.{xpEarned > 0 ? ` +${xpEarned} XP earned.` : ''}</div>}
             {error && <div aria-live="polite" className="inline-error">{error}</div>}
@@ -91,15 +100,28 @@ export default function LessonPage() {
             <div className="lesson-footer-actions">
                 <div className="lesson-navigation">
                     {lesson.previous_lesson_id && <Link className="button-secondary" to={`/lessons/${lesson.previous_lesson_id}`}><Icon name="back" /> Previous lesson</Link>}
-                    <Link className="button-secondary" to="/courses">Course overview</Link>
+                    <Link className="button-secondary" to={coursePath}>Course overview</Link>
                     {lesson.next_lesson_id && lesson.next_lesson_unlocked && <Link className="button-secondary" to={`/lessons/${lesson.next_lesson_id}`}>Next lesson <Icon name="arrow" /></Link>}
                 </div>
                 <div className="lesson-action-group">
-                    {lesson.challenge && <Link className="button-primary" to={`/challenges/${lesson.challenge.id}`}>Start quest <Icon name="arrow" /></Link>}
-                    <button className="button-secondary" disabled={lesson.completed || isSaving} onClick={completeLesson} type="button">
-                        {lesson.completed ? 'Lesson completed' : isSaving ? 'Saving progress…' : 'Mark lesson complete'}
-                        {!lesson.completed && !isSaving && <Icon name="check" />}
-                    </button>
+                    {challenges.length === 1 ? (
+                        <Link className={challenges[0].completed ? 'button-secondary' : 'button-primary'} to={`/challenges/${challenges[0].id}`}>
+                            {challenges[0].completed ? 'Replay quest' : 'Start quest'} <Icon name="arrow" />
+                        </Link>
+                    ) : challenges.length > 1 ? (
+                        <div className="lesson-quest-links">
+                            {challenges.map((challenge) => (
+                                <Link className={challenge.completed ? 'button-secondary' : 'button-primary'} key={challenge.id} to={`/challenges/${challenge.id}`}>
+                                    {challenge.completed ? 'Replay quest' : 'Start quest'}: {challenge.title} <Icon name="arrow" />
+                                </Link>
+                            ))}
+                        </div>
+                    ) : (
+                        <button className="button-secondary" disabled={lesson.completed || isSaving} onClick={completeLesson} type="button">
+                            {lesson.completed ? 'Lesson completed' : isSaving ? 'Saving progress…' : 'Mark lesson complete'}
+                            {!lesson.completed && !isSaving && <Icon name="check" />}
+                        </button>
+                    )}
                 </div>
             </div>
         </main>

@@ -3,17 +3,39 @@
 namespace App\Services;
 
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
 class Judge0HealthCheckService
 {
+    private const CACHE_TTL_SECONDS = 30;
+
     /** @return array{healthy: bool, status: string, message: string} */
-    public function check(): array
+    public function check(bool $fresh = false): array
     {
         if (! config('judge0.enabled')) {
             return $this->unhealthy('disabled', 'Code execution is disabled.');
         }
 
+        $cacheKey = 'judge0.health.'.sha1((string) config('judge0.url').'|'.(string) config('judge0.python_language_id'));
+
+        if ($fresh) {
+            $result = $this->probe();
+            Cache::put($cacheKey, $result, now()->addSeconds(self::CACHE_TTL_SECONDS));
+
+            return $result;
+        }
+
+        return Cache::remember(
+            $cacheKey,
+            now()->addSeconds(self::CACHE_TTL_SECONDS),
+            fn (): array => $this->probe(),
+        );
+    }
+
+    /** @return array{healthy: bool, status: string, message: string} */
+    private function probe(): array
+    {
         $headers = [];
         if (config('judge0.api_key')) {
             $headers['X-Auth-Token'] = config('judge0.api_key');

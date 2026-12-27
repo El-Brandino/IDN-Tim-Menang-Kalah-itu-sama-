@@ -20,15 +20,17 @@ class DashboardController extends Controller
         $progress = $user->courseProgress()->with(['course', 'lastLesson'])->latest('updated_at')->get();
         $continue = null;
         $continueLesson = null;
+        $continueChallenge = null;
         foreach ($progress as $courseProgress) {
             if (! $courseProgress->course) {
                 continue;
             }
 
-            $candidate = $learningPath->continueLesson($courseProgress, $user);
-            if ($candidate !== null) {
+            $target = $learningPath->continueTarget($courseProgress, $user);
+            if ($target !== null) {
                 $continue = $courseProgress;
-                $continueLesson = $candidate;
+                $continueLesson = $target['lesson'];
+                $continueChallenge = $target['challenge'];
                 break;
             }
         }
@@ -46,6 +48,8 @@ class DashboardController extends Controller
             'continue_learning' => $continueLesson && $continue ? [
                 'lesson_id' => $continueLesson->id,
                 'lesson_title' => $continueLesson->title,
+                'challenge_id' => $continueChallenge?->id,
+                'challenge_title' => $continueChallenge?->title,
                 'course_id' => $continue->course->id,
                 'course_title' => $continue->course->title,
                 'progress_percentage' => $continue->progress_percentage,

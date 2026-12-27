@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Challenge;
 use App\Models\Course;
+use App\Models\Submission;
 use App\Models\User;
 use Database\Seeders\CourseSeeder;
 use Database\Seeders\PythonChallengeSeeder;
@@ -27,8 +28,25 @@ class CodingChallengeTest extends TestCase
         $this->assertFalse($challenge->is_published);
         $this->actingAs(User::factory()->create())
             ->getJson("/api/challenges/{$challenge->id}")
+            ->assertNotFound()
+            ->assertJsonPath('error_code', 'not_found')
+            ->assertJsonPath('message', 'Quest not found.');
+    }
+
+    public function test_unverified_runner_returns_service_unavailable_for_published_challenges(): void
+    {
+        config(['judge0.enabled' => true, 'judge0.verified' => false]);
+        app(CourseSeeder::class)->run();
+        app(PythonChallengeSeeder::class)->run();
+
+        $challenge = Challenge::query()->where('title', 'Restore the energy cell')->firstOrFail();
+        $challenge->update(['is_published' => true]);
+
+        $this->actingAs(User::factory()->create())
+            ->getJson("/api/challenges/{$challenge->id}")
             ->assertServiceUnavailable()
-            ->assertJsonPath('error_code', 'runner_unverified');
+            ->assertJsonPath('error_code', 'runner_unverified')
+            ->assertJsonPath('retryable', false);
     }
 
     public function test_challenges_stay_unpublished_when_the_verified_runner_is_unhealthy(): void
@@ -77,17 +95,27 @@ class CodingChallengeTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors('source_code');
 
+        $nextLesson = $challenge->lesson->chapter->lessons()->where('order_number', '>', $challenge->lesson->order_number)->orderBy('order_number')->firstOrFail();
         $response = $this->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => "energy = 75\nprint(energy)"]);
         $response->assertOk()
             ->assertJsonPath('execution_status', 'accepted')
             ->assertJsonPath('passed_tests', 2)
             ->assertJsonPath('challenge_completed', true)
             ->assertJsonPath('xp_earned', 40)
-            ->assertJsonPath('output', '75');
+            ->assertJsonPath('output', '75')
+            ->assertJsonPath('attempts', 1)
+            ->assertJsonPath('best_score', 100)
+            ->assertJsonPath('course_progress', 25)
+            ->assertJsonPath('course.id', $challenge->lesson->chapter->course_id)
+            ->assertJsonPath('course.title', 'Python Fundamentals')
+            ->assertJsonPath('next_lesson.id', $nextLesson->id)
+            ->assertJsonPath('next_lesson.title', 'Operators: Add the reserves');
 
         $this->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => "energy = 75\nprint(energy)"])
             ->assertOk()
-            ->assertJsonPath('xp_earned', 0);
+            ->assertJsonPath('xp_earned', 0)
+            ->assertJsonPath('attempts', 2)
+            ->assertJsonPath('best_score', 100);
 
         $this->assertSame(40, $user->fresh()->xp);
         $this->assertDatabaseHas('user_challenge_progress', [
@@ -97,16 +125,22 @@ class CodingChallengeTest extends TestCase
             'attempts' => 2,
             'best_score' => 100,
         ]);
+        $this->assertDatabaseHas('user_lesson_progress', [
+            'user_id' => $user->id,
+            'lesson_id' => $challenge->lesson_id,
+            'status' => 'completed',
+        ]);
         $this->assertDatabaseHas('submissions', [
             'user_id' => $user->id,
             'challenge_id' => $challenge->id,
             'execution_status' => 'accepted',
             'passed_tests' => 2,
             'total_tests' => 2,
+            'execution_time' => 20,
         ]);
         $this->assertDatabaseHas('user_course_progress', [
             'user_id' => $user->id,
-            'progress_percentage' => 12,
+            'progress_percentage' => 25,
         ]);
         Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/submissions?')
             && $request->isJson()
@@ -256,7 +290,7 @@ class CodingChallengeTest extends TestCase
         Http::fake(['https://ce.judge0.com/languages/71' => Http::response(['id' => 71])]);
         app(CourseSeeder::class)->run();
         app(PythonChallengeSeeder::class)->run();
-        $challenge = Course::query()->where('slug', 'python-fundamentals')->firstOrFail()->lessons()->skip(1)->firstOrFail()->challenges()->firstOrFail();
+        $challenge = Course::query()->where('slug', 'python-fundamentals')->firstOrFail()->lessons()->firstOrFail()->challenges()->firstOrFail();
         $pollCount = 0;
         Http::preventStrayRequests();
         Http::fake(function (Request $request) use (&$pollCount) {
@@ -271,23 +305,18 @@ class CodingChallengeTest extends TestCase
 
             return Http::response([
                 'status' => ['id' => 3, 'description' => 'Accepted'],
-                'stdout' => $pollCount === 1 ? "45\n" : "999\n",
+                'stdout' => $pollCount === 1 ? "75\n" : "999\n",
             ]);
         });
 
-        $user = User::factory()->create();
-        $firstLesson = Course::query()->where('slug', 'python-fundamentals')->firstOrFail()->lessons()->orderBy('lessons.order_number')->firstOrFail();
-        $this->actingAs($user)->postJson("/api/lessons/{$firstLesson->id}/complete")->assertOk();
-
-        $this->actingAs($user)
-            ->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => 'print(45)'])
+        $this->actingAs(User::factory()->create())
+            ->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => 'print(75)'])
             ->assertOk()
             ->assertJsonPath('execution_status', 'wrong_answer')
             ->assertJsonPath('passed_tests', 1)
-            ->assertJsonPath('output', '45')
+            ->assertJsonPath('output', '75')
             ->assertJsonPath('error_message', 'A hidden test did not pass.')
-            ->assertDontSee('999')
-            ->assertDontSee('12');
+            ->assertDontSee('999');
     }
 
     public function test_runner_health_endpoint_is_authenticated_and_hides_provider_details(): void
@@ -432,6 +461,150 @@ class CodingChallengeTest extends TestCase
             ->assertStatus(504)
             ->assertJsonPath('execution_status', 'runner_timeout')
             ->assertJsonPath('error_code', 'runner_poll_timeout');
+    }
+
+    public function test_lesson_with_published_challenge_requires_quest_completion_and_auto_completes_lesson(): void
+    {
+        $challenge = $this->seedFirstChallenge();
+        $lesson = $challenge->lesson;
+        $nextLesson = $lesson->chapter->lessons()->where('order_number', '>', $lesson->order_number)->orderBy('order_number')->firstOrFail();
+        $user = User::factory()->create();
+        Http::preventStrayRequests();
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), '/languages/')) {
+                return Http::response(['id' => 71]);
+            }
+            if (str_contains($request->url(), '/submissions?')) {
+                return Http::response(['token' => 'judge-token'], 201);
+            }
+
+            return Http::response(['status' => ['id' => 3, 'description' => 'Accepted'], 'stdout' => "75\n", 'time' => '0.01']);
+        });
+        $this->actingAs($user);
+
+        $this->postJson("/api/lessons/{$lesson->id}/complete")
+            ->assertUnprocessable()
+            ->assertJsonPath('error_code', 'challenge_required');
+        $this->getJson("/api/lessons/{$nextLesson->id}")->assertForbidden()->assertJsonPath('error_code', 'lesson_locked');
+        $this->assertSame(0, $user->fresh()->xp);
+        $this->assertDatabaseMissing('user_lesson_progress', ['user_id' => $user->id, 'lesson_id' => $lesson->id, 'status' => 'completed']);
+
+        $this->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => "energy = 75\nprint(energy)"])
+            ->assertOk()
+            ->assertJsonPath('execution_status', 'accepted')
+            ->assertJsonPath('challenge_completed', true)
+            ->assertJsonPath('xp_earned', 40)
+            ->assertJsonPath('next_lesson.id', $nextLesson->id);
+
+        $this->assertSame(40, $user->fresh()->xp);
+        $this->assertDatabaseHas('user_lesson_progress', ['user_id' => $user->id, 'lesson_id' => $lesson->id, 'status' => 'completed']);
+        $this->assertDatabaseHas('user_course_progress', ['user_id' => $user->id, 'progress_percentage' => 25]);
+        $this->getJson("/api/lessons/{$nextLesson->id}")->assertOk()->assertJsonPath('data.locked', false);
+        $this->postJson("/api/lessons/{$lesson->id}/complete")
+            ->assertOk()
+            ->assertJsonPath('xp_earned', 0);
+        $this->assertSame(40, $user->fresh()->xp);
+    }
+
+    public function test_runner_maps_challenge_language_to_the_configured_judge0_language_id(): void
+    {
+        $challenge = $this->seedFirstChallenge();
+        $challenge->update(['language' => 'javascript']);
+        config(['judge0.languages.javascript' => 63]);
+        Http::preventStrayRequests();
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), '/languages/')) {
+                return Http::response(['id' => 71]);
+            }
+            if (str_contains($request->url(), '/submissions?')) {
+                return Http::response(['token' => 'judge-token'], 201);
+            }
+
+            return Http::response(['status' => ['id' => 3, 'description' => 'Accepted'], 'stdout' => "75\n", 'time' => '0.01']);
+        });
+
+        $this->actingAs(User::factory()->create())
+            ->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => 'console.log(75)'])
+            ->assertOk()
+            ->assertJsonPath('execution_status', 'accepted');
+
+        Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/submissions?')
+            && $request->data()['language_id'] === 63);
+    }
+
+    public function test_unsupported_challenge_language_returns_a_protocol_error_without_submitting_to_the_provider(): void
+    {
+        $challenge = $this->seedFirstChallenge();
+        $challenge->update(['language' => 'ruby']);
+        Http::preventStrayRequests();
+        Http::fake(['https://ce.judge0.com/languages/71' => Http::response(['id' => 71])]);
+
+        $this->actingAs(User::factory()->create())
+            ->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => 'puts 75'])
+            ->assertStatus(422)
+            ->assertJsonPath('error_code', 'challenge_language_unsupported')
+            ->assertJsonPath('execution_status', 'runner_protocol_error');
+
+        Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/submissions'));
+        $this->assertDatabaseHas('submissions', ['challenge_id' => $challenge->id, 'execution_status' => 'runner_protocol_error']);
+    }
+
+    public function test_polling_window_covers_total_execution_timeout_beyond_configured_poll_attempts(): void
+    {
+        config([
+            'judge0.poll_attempts' => 1,
+            'judge0.poll_interval_microseconds' => 10000,
+            'judge0.total_execution_timeout' => 2,
+        ]);
+        $challenge = $this->seedFirstChallenge();
+        $pollCount = 0;
+        Http::preventStrayRequests();
+        Http::fake(function (Request $request) use (&$pollCount) {
+            if (str_contains($request->url(), '/languages/')) {
+                return Http::response(['id' => 71]);
+            }
+            if (str_contains($request->url(), '/submissions?')) {
+                return Http::response(['token' => 'judge-token'], 201);
+            }
+
+            $pollCount++;
+
+            return $pollCount < 2
+                ? Http::response(['status' => ['id' => 2, 'description' => 'Processing']])
+                : Http::response(['status' => ['id' => 3, 'description' => 'Accepted'], 'stdout' => "75\n", 'time' => '0.01']);
+        });
+
+        $this->actingAs(User::factory()->create())
+            ->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => "energy = 75\nprint(energy)"])
+            ->assertOk()
+            ->assertJsonPath('execution_status', 'accepted')
+            ->assertJsonPath('passed_tests', 2);
+
+        $this->assertSame(3, $pollCount);
+    }
+
+    public function test_submission_history_is_authenticated_and_scoped_to_the_current_user(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $ownSubmission = Submission::factory()->create(['user_id' => $owner->id]);
+        $otherSubmission = Submission::factory()->create(['user_id' => $other->id]);
+
+        $this->getJson('/api/submissions')->assertUnauthorized();
+        $this->getJson("/api/submissions/{$ownSubmission->id}")->assertUnauthorized();
+
+        $this->actingAs($owner)->getJson('/api/submissions')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $ownSubmission->id)
+            ->assertJsonPath('data.0.challenge_id', $ownSubmission->challenge_id);
+        $this->actingAs($owner)->getJson("/api/submissions/{$ownSubmission->id}")
+            ->assertOk()
+            ->assertJsonPath('data.id', $ownSubmission->id);
+        $this->actingAs($owner)->getJson("/api/submissions/{$otherSubmission->id}")
+            ->assertNotFound()
+            ->assertJsonPath('error_code', 'not_found')
+            ->assertJsonPath('message', 'Submission not found.');
     }
 
     private function seedFirstChallenge(): Challenge

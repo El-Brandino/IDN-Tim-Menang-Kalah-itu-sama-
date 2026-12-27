@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\RunChallengeRequest;
 use App\Http\Resources\ChallengeResource;
 use App\Models\Challenge;
+use App\Models\Lesson;
 use App\Models\Submission;
 use App\Models\User;
 use App\Services\ChallengeRunnerService;
@@ -23,15 +24,6 @@ class ChallengeController extends Controller
 {
     public function show(Request $request, int $challenge, Judge0HealthCheckService $health, LearningPathService $learningPath): ChallengeResource|JsonResponse
     {
-        if (! config('judge0.enabled') || ! config('judge0.verified')) {
-            return $this->runnerUnavailable('runner_unverified', 'The coding runner has not been verified yet.', retryable: false);
-        }
-
-        $healthResult = $health->check();
-        if (! $healthResult['healthy']) {
-            return $this->healthUnavailable($healthResult);
-        }
-
         /** @var User $user */
         $user = $request->user();
         $challenge = $this->publishedChallenge($challenge)
@@ -40,6 +32,15 @@ class ChallengeController extends Controller
 
         if (! $learningPath->isLessonUnlocked($user, $challenge->lesson)) {
             return response()->json(['message' => 'Complete the previous lesson to unlock this challenge.', 'error_code' => 'challenge_locked'], 403);
+        }
+
+        if (! config('judge0.enabled') || ! config('judge0.verified')) {
+            return $this->runnerUnavailable('runner_unverified', 'The coding runner has not been verified yet.', retryable: false);
+        }
+
+        $healthResult = $health->check();
+        if (! $healthResult['healthy']) {
+            return $this->healthUnavailable($healthResult);
         }
 
         return new ChallengeResource($challenge);
@@ -54,6 +55,16 @@ class ChallengeController extends Controller
         LearningPathService $learningPath,
         Judge0HealthCheckService $health,
     ): JsonResponse {
+        /** @var User $user */
+        $user = $request->user();
+        $challenge = $this->publishedChallenge($challenge)
+            ->with(['testCases', 'lesson.chapter.course'])
+            ->firstOrFail();
+
+        if (! $learningPath->isLessonUnlocked($user, $challenge->lesson)) {
+            return response()->json(['message' => 'Complete the previous lesson to unlock this challenge.', 'error_code' => 'challenge_locked'], 403);
+        }
+
         if (! config('judge0.enabled') || ! config('judge0.verified')) {
             return $this->runnerUnavailable('runner_unverified', 'The coding runner has not been verified yet.', retryable: false);
         }
@@ -63,13 +74,6 @@ class ChallengeController extends Controller
             return $this->healthUnavailable($healthResult);
         }
 
-        $challenge = $this->publishedChallenge($challenge)->with('testCases')->firstOrFail();
-        /** @var User $user */
-        $user = $request->user();
-        $challenge->load('lesson.chapter.course');
-        if (! $learningPath->isLessonUnlocked($user, $challenge->lesson)) {
-            return response()->json(['message' => 'Complete the previous lesson to unlock this challenge.', 'error_code' => 'challenge_locked'], 403);
-        }
         $submission = Submission::query()->create([
             'user_id' => $user->getKey(),
             'challenge_id' => $challenge->getKey(),
@@ -99,6 +103,8 @@ class ChallengeController extends Controller
                 'error_message' => $exception->getMessage(),
                 'challenge_completed' => $progress?->status === 'completed',
                 'xp_earned' => 0,
+                'attempts' => $progress?->attempts ?? 0,
+                'best_score' => $progress?->best_score ?? 0,
             ], $exception->httpStatus);
         }
 
@@ -115,13 +121,14 @@ class ChallengeController extends Controller
         $xpEarned = 0;
 
         if ($result['status'] === 'accepted') {
-            $wasCompleted = $progress->status === 'completed';
-            $progress = $completion->complete($user, $challenge, $result['score'], incrementAttempt: false);
-            $xpEarned = $wasCompleted ? 0 : $challenge->xp_reward;
+            $outcome = $completion->completeWithOutcome($user, $challenge, $result['score'], incrementAttempt: false);
+            $progress = $outcome['progress'];
+            $xpEarned = $outcome['xp_earned'];
         }
 
+        $course = $challenge->lesson->chapter->course;
         $savedCourseProgress = $result['status'] === 'accepted'
-            ? $user->courseProgress()->where('course_id', $challenge->lesson->chapter->course_id)->value('progress_percentage')
+            ? $user->courseProgress()->where('course_id', $course->getKey())->value('progress_percentage')
             : null;
 
         return response()->json([
@@ -133,8 +140,39 @@ class ChallengeController extends Controller
             'error_message' => $result['error_message'],
             'challenge_completed' => $progress->status === 'completed',
             'xp_earned' => $xpEarned,
+            'attempts' => $progress->attempts,
+            'best_score' => $progress->best_score ?? 0,
             'course_progress' => $savedCourseProgress,
+            'course' => [
+                'id' => $course->id,
+                'title' => $course->title,
+            ],
+            'next_lesson' => $this->nextLessonPayload($user, $challenge, $learningPath),
         ]);
+    }
+
+    /** @return array{id: int, title: string}|null */
+    private function nextLessonPayload(User $user, Challenge $challenge, LearningPathService $learningPath): ?array
+    {
+        $lesson = $challenge->lesson;
+        $lessonCompleted = $user->lessonProgress()
+            ->where('lesson_id', $lesson->getKey())
+            ->where('status', 'completed')
+            ->exists();
+
+        if (! $lessonCompleted) {
+            return null;
+        }
+
+        $ordered = $learningPath->orderedLessons($lesson->chapter->course)->values();
+        $index = $ordered->search(fn (Lesson $candidate): bool => $candidate->is($lesson));
+        $next = $index !== false ? $ordered->get($index + 1) : null;
+
+        if ($next === null || ! $learningPath->isLessonUnlocked($user, $next)) {
+            return null;
+        }
+
+        return ['id' => $next->getKey(), 'title' => $next->title];
     }
 
     private function publishedChallenge(int $challenge): Builder

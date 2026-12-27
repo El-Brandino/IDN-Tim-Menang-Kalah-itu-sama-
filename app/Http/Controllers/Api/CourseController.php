@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Collection;
 
 class CourseController extends Controller
 {
@@ -34,6 +35,10 @@ class CourseController extends Controller
 
     public function chapters(Request $request, Course $course, LearningPathService $learningPath): AnonymousResourceCollection
     {
+        if (! $course->is_published) {
+            return ChapterResource::collection(new Collection);
+        }
+
         /** @var User|null $user */
         $user = $request->user('sanctum');
         $chapters = $course->chapters()
@@ -41,7 +46,7 @@ class CourseController extends Controller
             ->with(['lessons' => function (Relation $query) use ($user): void {
                 $query->where('is_published', true);
                 $query->with(['challenges' => function (Relation $challenges) use ($user): void {
-                    $challenges->where('is_published', true)->select(['id', 'lesson_id', 'title']);
+                    $challenges->where('is_published', true)->orderBy('id')->select(['id', 'lesson_id', 'title']);
                     if ($user instanceof User) {
                         $challenges->with(['userProgress' => fn (Relation $progress) => $progress->whereBelongsTo($user)]);
                     }
@@ -54,10 +59,12 @@ class CourseController extends Controller
             ->get();
 
         foreach ($chapters as $chapter) {
+            $chapter->setRelation('course', $course);
             $chapter->setAttribute('path_summary', $user instanceof User
                 ? $learningPath->chapterSummary($user, $chapter)
                 : ['status' => 'available', 'progress_percentage' => 0, 'lessons_completed' => 0, 'lessons_total' => $chapter->lessons->count()]);
             foreach ($chapter->lessons as $lesson) {
+                $lesson->setRelation('chapter', $chapter);
                 $lesson->setAttribute('locked', $user instanceof User && ! $learningPath->isLessonUnlocked($user, $lesson));
             }
         }
@@ -70,11 +77,14 @@ class CourseController extends Controller
     {
         $query = Course::query()->withCount([
             'chapters as published_chapters_count' => fn (Builder $chapters): Builder => $chapters->where('is_published', true),
-            'lessons as published_lessons_count' => fn (Builder $lessons): Builder => $lessons->where('lessons.is_published', true),
+            'lessons as published_lessons_count' => fn (Builder $lessons): Builder => $lessons
+                ->where('lessons.is_published', true)
+                ->whereHas('chapter', fn (Builder $chapter): Builder => $chapter->where('is_published', true)),
             'lessons as published_challenge_lessons_count' => fn (Builder $lessons): Builder => $lessons
                 ->where('lessons.is_published', true)
+                ->whereHas('chapter', fn (Builder $chapter): Builder => $chapter->where('is_published', true))
                 ->whereHas('challenges', fn (Builder $challenges): Builder => $challenges->where('challenges.is_published', true)),
-        ])->orderBy('title');
+        ])->orderByDesc('is_published')->orderBy('title');
 
         if ($user instanceof User) {
             $query->with(['userProgress' => fn (Relation $progress) => $progress->whereBelongsTo($user)]);

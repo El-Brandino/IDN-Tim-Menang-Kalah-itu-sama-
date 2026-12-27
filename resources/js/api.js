@@ -10,6 +10,12 @@ export class ApiError extends Error {
     }
 }
 
+let unauthorizedHandler = null;
+
+export function setUnauthorizedHandler(handler) {
+    unauthorizedHandler = handler;
+}
+
 function csrfCookie() {
     const cookie = document.cookie.split('; ').find((value) => value.startsWith('XSRF-TOKEN='));
 
@@ -27,14 +33,7 @@ async function refreshCsrfCookie() {
     }
 }
 
-export async function apiRequest(path, options = {}) {
-    const method = options.method ?? 'GET';
-    const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase());
-
-    if (isMutation) {
-        await refreshCsrfCookie();
-    }
-
+async function sendRequest(path, options, isMutation) {
     const headers = {
         Accept: 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
@@ -53,15 +52,36 @@ export async function apiRequest(path, options = {}) {
         body = JSON.stringify(options.body);
     }
 
-    const response = await fetch(path, {
+    return fetch(path, {
         ...options,
         body,
         credentials: 'same-origin',
         headers,
     });
+}
+
+export async function apiRequest(path, options = {}) {
+    const method = options.method ?? 'GET';
+    const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase());
+
+    if (isMutation) {
+        await refreshCsrfCookie();
+    }
+
+    let response = await sendRequest(path, options, isMutation);
+
+    if (response.status === 419 && isMutation) {
+        await refreshCsrfCookie();
+        response = await sendRequest(path, options, true);
+    }
+
     const payload = response.status === 204 ? null : await response.json().catch(() => null);
 
     if (!response.ok) {
+        if (response.status === 401 && typeof unauthorizedHandler === 'function') {
+            unauthorizedHandler();
+        }
+
         throw new ApiError(
             payload?.message ?? 'Something went wrong. Please try again.',
             response.status,
