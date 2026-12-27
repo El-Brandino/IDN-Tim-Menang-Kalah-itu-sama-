@@ -1,5 +1,6 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
+import LoadingState from './ui/LoadingState.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export default function ProtectedRoute({ children }) {
@@ -7,7 +8,11 @@ export default function ProtectedRoute({ children }) {
     const location = useLocation();
 
     if (isLoading) {
-        return <main aria-live="polite" className="page-wrap"><div className="loading-state">Checking your session…</div></main>;
+        return (
+            <main className="route-state" id="main-content">
+                <LoadingState className="route-state-panel" message="Checking your session…" />
+            </main>
+        );
     }
 
     if (!user) {

@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../api.js';
+import Icon from '../components/Icon.jsx';
+import Avatar from '../components/ui/Avatar.jsx';
+import Button from '../components/ui/Button.jsx';
+import Card from '../components/ui/Card.jsx';
+import ErrorState from '../components/ui/ErrorState.jsx';
+import LevelIndicator from '../components/ui/LevelIndicator.jsx';
+import LoadingState from '../components/ui/LoadingState.jsx';
+import PageHeader from '../components/ui/PageHeader.jsx';
+import ProgressBar from '../components/ui/ProgressBar.jsx';
+import XPIndicator from '../components/ui/XPIndicator.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export default function ProfilePage() {
@@ -7,36 +17,36 @@ export default function ProfilePage() {
     const [profile, setProfile] = useState(null);
     const [form, setForm] = useState({ name: '', email: '' });
     const [fieldErrors, setFieldErrors] = useState({});
-    const [loading, setLoading] = useState(true);
-    const [saving, setSaving] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
+    const [isSaving, setIsSaving] = useState(false);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
     const [retry, setRetry] = useState(0);
 
     useEffect(() => {
-        let active = true;
+        let isActive = true;
+        setError('');
 
         apiRequest('/api/profile')
             .then((data) => {
-                if (active) {
+                if (isActive) {
                     setProfile(data);
                     setForm({ name: data.user.name, email: data.user.email });
-                    setError('');
                 }
             })
             .catch((requestError) => {
-                if (active) {
+                if (isActive) {
                     setError(requestError.message);
                 }
             })
             .finally(() => {
-                if (active) {
-                    setLoading(false);
+                if (isActive) {
+                    setIsLoading(false);
                 }
             });
 
         return () => {
-            active = false;
+            isActive = false;
         };
     }, [retry]);
 
@@ -49,7 +59,11 @@ export default function ProfilePage() {
 
     async function save(event) {
         event.preventDefault();
-        setSaving(true); setError(''); setNotice(''); setFieldErrors({});
+        setIsSaving(true);
+        setError('');
+        setNotice('');
+        setFieldErrors({});
+
         try {
             const response = await apiRequest('/api/profile', { method: 'PATCH', body: form });
             updateUser(response.user);
@@ -59,59 +73,158 @@ export default function ProfilePage() {
             const errors = requestError.errors ?? {};
             setFieldErrors(errors);
             setError(Object.keys(errors).length > 0 ? '' : requestError.message);
+        } finally {
+            setIsSaving(false);
         }
-        finally { setSaving(false); }
     }
 
-    if (loading) return <main className="page-wrap"><div className="panel loading-state">Loading profile…</div></main>;
-    if (!profile) {
+    function retryLoad() {
+        setIsLoading(true);
+        setError('');
+        setRetry((value) => value + 1);
+    }
+
+    if (isLoading) {
         return (
-            <main className="page-wrap">
-                <div className="panel error-state">
-                    <p>{error || 'Profile is unavailable.'}</p>
-                    <button
-                        className="button-secondary"
-                        onClick={() => {
-                            setLoading(true);
-                            setError('');
-                            setRetry((value) => value + 1);
-                        }}
-                        type="button"
-                    >
-                        Try again
-                    </button>
-                </div>
-            </main>
+            <div className="page-container">
+                <PageHeader eyebrow="Your account" title="Profile" />
+                <LoadingState message="Loading profile…" />
+            </div>
         );
     }
 
-    return <main className="page-wrap">
-        <span className="eyebrow"><span className="eyebrow-dot" /> Your account</span>
-        <h1 className="page-title">Profile</h1>
-        <p className="page-subtitle">Update your account details and review your learning milestones.</p>
-        {error && <div className="inline-error" role="alert">{error}</div>}
-        {notice && <div className="success-banner" role="status">{notice}</div>}
-        <div className="profile-layout">
-            <form className="panel detail-panel profile-form" onSubmit={save}>
-                <h2 className="panel-heading">Account information</h2>
-                <label className="profile-field">
-                    Name
-                    <input aria-invalid={Boolean(fieldErrors.name?.[0])} autoComplete="name" maxLength="100" onChange={updateField('name')} required value={form.name} />
-                    {fieldErrors.name?.[0] && <small>{fieldErrors.name[0]}</small>}
-                </label>
-                <label className="profile-field">
-                    Email
-                    <input aria-invalid={Boolean(fieldErrors.email?.[0])} autoComplete="email" onChange={updateField('email')} required type="email" value={form.email} />
-                    {fieldErrors.email?.[0] && <small>{fieldErrors.email[0]}</small>}
-                </label>
-                <button className="button-primary" disabled={saving} type="submit">{saving ? 'Saving…' : 'Save changes'}</button>
-            </form>
-            <section className="panel detail-panel">
-                <h2 className="panel-heading">Learning record</h2>
-                <p className="profile-level">Level {profile.level.level} · {profile.user.xp} XP</p>
-                <div className="progress-track" role="progressbar" aria-label="Progress to next level" aria-valuenow={profile.level.level_progress_percentage} aria-valuemin="0" aria-valuemax="100"><span style={{ width: `${profile.level.level_progress_percentage}%` }} /></div>
-                <div className="profile-stats">{[['Lessons', profile.stats.lessons_completed], ['Challenges', profile.stats.challenges_completed], ['Courses', profile.stats.courses_completed], ['Achievements', profile.stats.achievements_earned]].map(([label, value]) => <div className="profile-stat" key={label}><strong>{value}</strong><span>{label} completed/earned</span></div>)}</div>
-            </section>
+    if (!profile) {
+        return (
+            <div className="page-container">
+                <PageHeader eyebrow="Your account" title="Profile" />
+                <ErrorState
+                    message={error || 'Profile is unavailable.'}
+                    onRetry={retryLoad}
+                    title="Profile unavailable"
+                />
+            </div>
+        );
+    }
+
+    const stats = [
+        ['Lessons completed', profile.stats.lessons_completed],
+        ['Challenges completed', profile.stats.challenges_completed],
+        ['Courses completed', profile.stats.courses_completed],
+        ['Achievements earned', profile.stats.achievements_earned],
+    ];
+
+    return (
+        <div className="page-container">
+            <PageHeader
+                description="Update your account details and review your learning record."
+                eyebrow="Your account"
+                title="Profile"
+            />
+
+            {error && (
+                <div aria-live="polite" className="inline-alert inline-alert-error" role="alert">
+                    <Icon name="alert" />
+                    <span>{error}</span>
+                </div>
+            )}
+            {notice && (
+                <div aria-live="polite" className="inline-alert inline-alert-success" role="status">
+                    <Icon name="check" />
+                    <span>{notice}</span>
+                </div>
+            )}
+
+            <div className="profile-layout">
+                <Card className="profile-form-card" padding="lg">
+                    <div className="section-heading-row">
+                        <div>
+                            <p className="type-mono-label dashboard-card-label">Account details</p>
+                            <h2 className="type-h2">Account information</h2>
+                        </div>
+                    </div>
+
+                    <form className="profile-form" onSubmit={save}>
+                        <label className="form-field" htmlFor="profile-name">
+                            <span>Name</span>
+                            <input
+                                aria-describedby={fieldErrors.name?.[0] ? 'profile-name-error' : undefined}
+                                aria-invalid={Boolean(fieldErrors.name?.[0]) || undefined}
+                                autoComplete="name"
+                                id="profile-name"
+                                maxLength="100"
+                                onChange={updateField('name')}
+                                required
+                                value={form.name}
+                            />
+                            {fieldErrors.name?.[0] && (
+                                <small className="field-error" id="profile-name-error">
+                                    {fieldErrors.name[0]}
+                                </small>
+                            )}
+                        </label>
+
+                        <label className="form-field" htmlFor="profile-email">
+                            <span>Email</span>
+                            <input
+                                aria-describedby={fieldErrors.email?.[0] ? 'profile-email-error' : undefined}
+                                aria-invalid={Boolean(fieldErrors.email?.[0]) || undefined}
+                                autoComplete="email"
+                                id="profile-email"
+                                onChange={updateField('email')}
+                                required
+                                type="email"
+                                value={form.email}
+                            />
+                            {fieldErrors.email?.[0] && (
+                                <small className="field-error" id="profile-email-error">
+                                    {fieldErrors.email[0]}
+                                </small>
+                            )}
+                        </label>
+
+                        <div className="profile-form-actions">
+                            <Button isLoading={isSaving} loadingLabel="Saving changes…" type="submit">
+                                Save changes
+                            </Button>
+                        </div>
+                    </form>
+                </Card>
+
+                <Card className="profile-record-card" padding="lg">
+                    <div className="profile-record-header">
+                        <Avatar name={profile.user.name} size="lg" />
+                        <div>
+                            <p className="type-mono-label dashboard-card-label">Learning record</p>
+                            <h2 className="type-h2">{profile.user.name}</h2>
+                            <p className="profile-record-email">{profile.user.email}</p>
+                        </div>
+                    </div>
+
+                    <div className="profile-level-row">
+                        <LevelIndicator level={profile.level.level} />
+                        <XPIndicator xp={profile.user.xp} />
+                    </div>
+
+                    <ProgressBar
+                        label="Progress to next level"
+                        showValue
+                        value={profile.level.level_progress_percentage}
+                        valueLabel={`${profile.level.xp_in_level}/100 XP`}
+                    />
+                    <p className="profile-level-note">
+                        {profile.level.xp_to_next_level} XP to reach Level {profile.level.level + 1}.
+                    </p>
+
+                    <div className="profile-stats">
+                        {stats.map(([label, value]) => (
+                            <div className="profile-stat" key={label}>
+                                <strong>{value}</strong>
+                                <span>{label}</span>
+                            </div>
+                        ))}
+                    </div>
+                </Card>
+            </div>
         </div>
-    </main>;
+    );
 }

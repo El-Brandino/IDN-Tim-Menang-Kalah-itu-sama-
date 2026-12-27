@@ -1,111 +1,116 @@
-import React, { useState } from 'react';
-import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import Brand from './Brand.jsx';
-import Icon from './Icon.jsx';
+import React from 'react';
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import AppLayout from './layout/AppLayout.jsx';
+import PublicLayout from './layout/PublicLayout.jsx';
 import ProtectedRoute from './ProtectedRoute.jsx';
+import Icon from './Icon.jsx';
+import { ButtonLink } from './ui/Button.jsx';
+import EmptyState from './ui/EmptyState.jsx';
+import LoadingState from './ui/LoadingState.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import AchievementsPage from '../pages/AchievementsPage.jsx';
 import AuthPage from '../pages/AuthPage.jsx';
-import Dashboard from '../pages/Dashboard.jsx';
+import ChallengePage from '../pages/ChallengePage.jsx';
 import CourseCatalog from '../pages/CourseCatalog.jsx';
 import CourseDetail from '../pages/CourseDetail.jsx';
+import Dashboard from '../pages/Dashboard.jsx';
+import LandingPage from '../pages/LandingPage.jsx';
 import LessonPage from '../pages/LessonPage.jsx';
-import ChallengePage from '../pages/ChallengePage.jsx';
+import MyLearningPage from '../pages/MyLearningPage.jsx';
 import ProfilePage from '../pages/ProfilePage.jsx';
-import AchievementsPage from '../pages/AchievementsPage.jsx';
 
-function Navigation() {
-    const { user, isLoading, logout } = useAuth();
-    const navigate = useNavigate();
-    const [error, setError] = useState('');
-
-    async function signOut() {
-        setError('');
-
-        try {
-            await logout();
-            navigate('/login');
-        } catch (requestError) {
-            setError(requestError.message);
-        }
-    }
-
+function RouteLoading() {
     return (
-        <>
-            <header className="topbar">
-                <div className="topbar-inner">
-                    <NavLink aria-label="QuestLine dashboard" to="/dashboard"><Brand /></NavLink>
-                    <nav aria-label="Main navigation" className="primary-nav">
-                        <NavLink className={({ isActive }) => `nav-link${isActive ? ' nav-link-active' : ''}`} end to="/dashboard">
-                            <Icon name="home" /> Dashboard
-                        </NavLink>
-                        <NavLink className={({ isActive }) => `nav-link${isActive ? ' nav-link-active' : ''}`} to="/courses">
-                            <Icon name="courses" /> Courses
-                        </NavLink>
-                        {user && <NavLink className={({ isActive }) => `nav-link${isActive ? ' nav-link-active' : ''}`} to="/achievements">Achievements</NavLink>}
-                    </nav>
-                    <div className="profile-chip">
-                        {user ? (
-                            <>
-                                <span aria-hidden="true" className="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
-                                <span className="profile-name">{user.name}</span>
-                                <Link className="nav-link profile-nav-link" to="/profile">Profile</Link>
-                                <button className="sign-out-button" disabled={isLoading} onClick={signOut} type="button">Sign out</button>
-                            </>
-                        ) : (
-                            <>
-                                <Link className="nav-link auth-nav-link" to="/login">Sign in</Link>
-                                <Link className="button-primary nav-register" to="/register">Create account</Link>
-                            </>
-                        )}
-                    </div>
-                </div>
-            </header>
-            {error && <div aria-live="polite" className="nav-error">{error}</div>}
-        </>
-    );
-}
-
-function Footer() {
-    return (
-        <footer className="site-footer">
-            <span><strong>QuestLine</strong> · Learn a concept. Write real code. Solve the quest.</span>
-            <span>Made for the next step.</span>
-        </footer>
-    );
-}
-
-function NotFound() {
-    return (
-        <main className="page-wrap">
-            <span className="eyebrow"><span className="eyebrow-dot" /> Page not found</span>
-            <h1 className="page-title">This path ends here.</h1>
-            <p className="page-subtitle">Head back to your dashboard and choose where to go next.</p>
-            <NavLink className="button-primary" style={{ marginTop: 22 }} to="/dashboard">Go to dashboard <Icon name="arrow" /></NavLink>
+        <main className="route-state" id="main-content">
+            <LoadingState className="route-state-panel" message="Checking your session…" />
         </main>
     );
 }
 
-export default function App() {
-    const location = useLocation();
-    const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
+function HomeLayout() {
+    const { user, isLoading } = useAuth();
+
+    if (isLoading) {
+        return <RouteLoading />;
+    }
+
+    if (user) {
+        return <Navigate replace to="/dashboard" />;
+    }
+
+    return <PublicLayout />;
+}
+
+function AdaptiveLayout() {
+    const { user, isLoading } = useAuth();
+
+    if (isLoading) {
+        return <RouteLoading />;
+    }
+
+    return user ? <AppLayout /> : <PublicLayout />;
+}
+
+function ProtectedLayout() {
+    return (
+        <ProtectedRoute>
+            <AppLayout />
+        </ProtectedRoute>
+    );
+}
+
+function NotFound() {
+    const { user } = useAuth();
 
     return (
-        <div className="app-shell">
-            {!isAuthPage && <Navigation />}
+        <div className="page-container page-container-narrow">
+            <EmptyState
+                action={
+                    <ButtonLink to={user ? '/dashboard' : '/'} variant="primary">
+                        {user ? 'Go to dashboard' : 'Back to home'} <Icon name="arrow" />
+                    </ButtonLink>
+                }
+                description={
+                    user
+                        ? 'Head back to your dashboard and choose where to go next.'
+                        : 'Head back to the home page to explore QuestLine and its learning paths.'
+                }
+                icon="compass"
+                title="This path ends here."
+            />
+        </div>
+    );
+}
+
+export default function App() {
+    return (
+        <>
+            <a className="skip-link" href="#main-content">
+                Skip to content
+            </a>
             <Routes>
-                <Route element={<Navigate replace to="/dashboard" />} path="/" />
-                <Route element={<ProtectedRoute><Dashboard /></ProtectedRoute>} path="/dashboard" />
-                <Route element={<CourseCatalog />} path="/courses" />
-                <Route element={<CourseDetail />} path="/courses/:slug" />
-                <Route element={<ProtectedRoute><LessonPage /></ProtectedRoute>} path="/lessons/:lessonId" />
-                <Route element={<ProtectedRoute><ChallengePage /></ProtectedRoute>} path="/challenges/:challengeId" />
-                <Route element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} path="/profile" />
-                <Route element={<ProtectedRoute><AchievementsPage /></ProtectedRoute>} path="/achievements" />
+                <Route element={<HomeLayout />}>
+                    <Route element={<LandingPage />} index />
+                </Route>
+
+                <Route element={<AdaptiveLayout />}>
+                    <Route element={<CourseCatalog />} path="/courses" />
+                    <Route element={<CourseDetail />} path="/courses/:slug" />
+                    <Route element={<NotFound />} path="*" />
+                </Route>
+
+                <Route element={<ProtectedLayout />}>
+                    <Route element={<Dashboard />} path="/dashboard" />
+                    <Route element={<MyLearningPage />} path="/learning" />
+                    <Route element={<LessonPage />} path="/lessons/:lessonId" />
+                    <Route element={<ChallengePage />} path="/challenges/:challengeId" />
+                    <Route element={<AchievementsPage />} path="/achievements" />
+                    <Route element={<ProfilePage />} path="/profile" />
+                </Route>
+
                 <Route element={<AuthPage mode="login" />} path="/login" />
                 <Route element={<AuthPage mode="register" />} path="/register" />
-                <Route element={<NotFound />} path="*" />
             </Routes>
-            <Footer />
-        </div>
+        </>
     );
 }

@@ -46,16 +46,18 @@ export default function CodeEditor({ language, value, onChange }) {
     return (
         <div aria-label={`${label} code editor`} className="code-editor-wrap" role="group">
             <Editor
-                height="360px"
+                height="100%"
                 language={monacoLanguages[language] ?? language ?? 'plaintext'}
                 loading={<div className="editor-loading" role="status">Loading code editor…</div>}
                 onChange={(nextValue) => onChange(nextValue ?? '')}
                 options={{
                     automaticLayout: true,
                     fontFamily: 'JetBrains Mono, monospace',
-                    fontSize: 13,
+                    fontSize: 14,
+                    lineHeight: 24,
                     minimap: { enabled: false },
-                    padding: { top: 14, bottom: 14 },
+                    padding: { top: 16, bottom: 16 },
+                    renderLineHighlight: 'line',
                     scrollBeyondLastLine: false,
                     tabSize: 4,
                     wordWrap: 'on',
