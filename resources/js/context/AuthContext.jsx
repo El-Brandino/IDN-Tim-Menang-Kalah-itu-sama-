@@ -22,7 +22,7 @@ function writeCachedUser(user) {
             window.localStorage.removeItem(STORAGE_KEY);
         }
     } catch {
-        // Storage unavailable (private mode etc.) — auth still works, just without cache.
+        // Storage unavailable (private mode etc), auth still works, just without cache.
     }
 }
 

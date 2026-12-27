@@ -141,8 +141,8 @@ export default function CourseCatalog() {
                 />
             ) : visibleCourses.length > 0 ? (
                 <div className="course-grid">
-                    {visibleCourses.map((course) => (
-                        <CourseCard course={course} key={course.id} />
+                    {visibleCourses.map((course, index) => (
+                        <CourseCard course={course} index={index} key={course.id} />
                     ))}
                 </div>
             ) : courses.length === 0 ? (

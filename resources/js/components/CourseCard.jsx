@@ -8,49 +8,55 @@ function titleCase(value = '') {
     return value.replace(/[-_]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-export default function CourseCard({ course, headingLevel = 2 }) {
+function courseImage(course) {
+    if (course.thumbnail) {
+        return course.thumbnail;
+    }
+
+    if (course.slug) {
+        return `/images/courses/${course.slug}.png`;
+    }
+
+    return null;
+}
+
+export default function CourseCard({ course, headingLevel = 2, index }) {
     const Heading = headingLevel === 3 ? 'h3' : 'h2';
-    const status = course.status === 'available' ? 'available' : 'coming-soon';
     const hasProgress = course.progress_percentage !== null && course.progress_percentage !== undefined;
     const completed = Number(course.progress_percentage) === 100;
+    const image = courseImage(course);
 
     return (
         <Link className="course-card card card-interactive" to={`/courses/${course.id}`}>
-            <div className="course-card-top">
-                <span aria-hidden="true" className="course-mark">
-                    {course.mark}
-                </span>
-                <div className="course-card-badges">
-                    {completed && <Badge variant="success">Completed</Badge>}
-                    <Badge variant={status === 'available' ? 'neutral' : 'outline'}>
-                        {status === 'available' ? 'Available' : 'Coming soon'}
-                    </Badge>
-                </div>
+            <div className="course-card-banner">
+                {image && (
+                    <img
+                        alt=""
+                        aria-hidden="true"
+                        onError={(event) => {
+                            event.currentTarget.style.display = 'none';
+                        }}
+                        src={image}
+                    />
+                )}
             </div>
 
             <div className="course-card-body">
+                <p className="type-mono-label">{index === undefined ? 'COURSE' : `COURSE ${index + 1}`}</p>
                 <Heading className="course-card-title">{course.title}</Heading>
                 <p className="course-card-description">{course.description}</p>
             </div>
 
-            <div className="course-card-meta">
-                <span className="course-meta-item">
-                    <Icon name="chart" /> {titleCase(course.difficulty)}
-                </span>
-                <span className="course-meta-item">
-                    <Icon name="book" /> {course.lessons_count} {course.lessons_count === 1 ? 'lesson' : 'lessons'}
-                </span>
-                {typeof course.chapters_count === 'number' && (
-                    <span className="course-meta-item">
-                        <Icon name="layers" /> {course.chapters_count} {course.chapters_count === 1 ? 'chapter' : 'chapters'}
-                    </span>
-                )}
+            <div className="course-card-badges">
+                <Badge variant="neutral">{titleCase(course.difficulty)}</Badge>
+                <Badge variant="outline">
+                    {course.lessons_count} {course.lessons_count === 1 ? 'lesson' : 'lessons'}
+                </Badge>
             </div>
 
             {hasProgress && (
                 <ProgressBar
                     className="course-card-progress"
-                    label="Your progress"
                     showValue
                     tone={completed ? 'success' : 'primary'}
                     value={course.progress_percentage}

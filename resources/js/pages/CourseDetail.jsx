@@ -56,8 +56,8 @@ export default function CourseDetail() {
 
     const lessons = useMemo(() => chapters.flatMap((chapter) => chapter.lessons ?? []), [chapters]);
     const objectives = useMemo(
-        () => [...new Set(lessons.map((lesson) => lesson.learning_objective).filter(Boolean))],
-        [lessons],
+        () => chapters.map((chapter) => chapter.description).filter(Boolean),
+        [chapters],
     );
 
     function retryLoad() {
@@ -108,10 +108,7 @@ export default function CourseDetail() {
 
             <Card className="course-hero" padding="lg">
                 <div className="course-hero-top">
-                    <span aria-hidden="true" className="course-mark course-mark-lg">
-                        {course.mark}
-                    </span>
-                    <div className="course-hero-copy">
+                <div className="course-hero-copy">
                         <p className="eyebrow">
                             <span className="eyebrow-dot" />
                             {titleCase(course.language)} · {titleCase(course.difficulty)}

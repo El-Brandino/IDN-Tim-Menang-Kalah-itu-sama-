@@ -72,7 +72,7 @@ const benefits = [
     {
         icon: 'trophy',
         title: 'Rewards that mean something',
-        description: 'XP and achievements are tied to completed lessons and accepted challenges — not empty activity.',
+        description: 'XP and achievements are tied to completed lessons and accepted challenges, not empty activity.',
     },
 ];
 
@@ -300,7 +300,7 @@ export default function LandingPage() {
                     </h2>
                     <p className="section-subtitle">
                         A quest is a real programming task connected to the lesson you just studied. You write the
-                        solution and run it against test cases — no simulated results.
+                        solution and run it against test cases, with no simulated results.
                     </p>
                     <div className="landing-puzzle-steps">
                         {puzzleSteps.map((step, index) => (

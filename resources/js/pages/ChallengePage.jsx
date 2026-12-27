@@ -477,7 +477,7 @@ export default function ChallengePage() {
                                 <div className={`console-alert${runnerFailed ? ' is-runner' : ''}`}>
                                     {runnerFailed && (
                                         <p className="console-alert-title">
-                                            <Icon name="alert" /> Runner issue — not a code error
+                                            <Icon name="alert" /> Runner issue, not a code error
                                         </p>
                                     )}
                                     <p className="console-error">{runError.message}</p>

@@ -9,22 +9,22 @@ class CourseSeeder extends Seeder
 {
     public function run(): void
     {
-        $babySteps = Course::query()->updateOrCreate(
-            ['slug' => 'baby-steps'],
+        $python = Course::query()->updateOrCreate(
+            ['slug' => 'python'],
             [
-                'title' => 'Baby Steps',
+                'title' => 'Python',
                 'language' => 'python',
-                'description' => 'Learn the fundamentals of Python: syntax, variables, and your first programs — one small puzzle at a time.',
+                'description' => 'Learn Python from the ground up: syntax, variables, decisions, and loops, one small puzzle at a time.',
                 'difficulty' => 'beginner',
-                'thumbnail' => '/images/courses/baby-steps.png',
+                'thumbnail' => '/images/courses/python.png',
                 'is_published' => true,
             ],
         );
 
         $chapters = [
             [
-                'title' => 'First Contact',
-                'description' => 'Meet Python and write your first lines of code.',
+                'title' => 'Baby Steps',
+                'description' => 'Learn the fundamentals of Python: syntax, variables, and your first programs.',
                 'lessons' => [
                     [
                         'title' => 'What is Python?',
@@ -36,34 +36,28 @@ class CourseSeeder extends Seeder
                     [
                         'title' => 'Hello, World!',
                         'learning_objective' => 'Write and run the classic first program.',
-                        'content' => 'The traditional first program prints Hello, World! — it proves your environment works and gives you your first taste of real code. Text values are called strings and are wrapped in quotes, either single or double. print() takes the string, writes it to the screen, and moves to a new line. Run the example, then change the message to greet yourself by name: small edits like this are how you learn.',
+                        'content' => 'The traditional first program prints Hello, World! It proves your environment works and gives you your first taste of real code. Text values are called strings and are wrapped in quotes, either single or double. print() takes the string, writes it to the screen, and moves to a new line. Run the example, then change the message to greet yourself by name: small edits like this are how you learn.',
                         'example_code' => "print('Hello, World!')",
                         'expected_output' => 'Hello, World!',
                     ],
                     [
                         'title' => 'Comments and Syntax',
                         'learning_objective' => 'Use comments and indentation to keep programs readable.',
-                        'content' => 'A comment is a note for humans that Python ignores; it starts with #. Python also uses indentation — spaces at the start of a line — to group statements into blocks, which is how if, loops, and function bodies are defined. A missing colon or a misaligned indent produces a SyntaxError or IndentationError. From your first lesson, read error messages as hints that point at the exact line to fix, not as failures.',
+                        'content' => 'A comment is a note for humans that Python ignores; it starts with #. Python also uses indentation, spaces at the start of a line, to group statements into blocks, which is how if, loops, and function bodies are defined. A missing colon or a misaligned indent produces a SyntaxError or IndentationError. From your first lesson, read error messages as hints that point at the exact line to fix, not as failures.',
                         'example_code' => "# Greet the explorer\nprint('Ready')",
                         'expected_output' => 'Ready',
                     ],
-                ],
-            ],
-            [
-                'title' => 'Understanding Variables',
-                'description' => 'Store, calculate, and format values with names.',
-                'lessons' => [
                     [
                         'title' => 'Variables',
                         'learning_objective' => 'Create and update named values with assignment.',
-                        'content' => 'A variable is a name that points to a value. The assignment operator = stores a value under that name: energy = 75. Later, writing energy reads the stored value, so you can update it or reuse it on other lines. Good names describe what the value means, which makes programs readable months later. Python creates the variable the first time you assign to it — there is no declaration step to remember.',
+                        'content' => 'A variable is a name that points to a value. The assignment operator = stores a value under that name: energy = 75. Later, writing energy reads the stored value, so you can update it or reuse it on other lines. Good names describe what the value means, which makes programs readable months later. Python creates the variable the first time you assign to it; there is no declaration step to remember.',
                         'example_code' => "energy = 75\nprint(energy)",
                         'expected_output' => '75',
                     ],
                     [
                         'title' => 'Data Types',
                         'learning_objective' => 'Recognise int, float, str, and bool values.',
-                        'content' => 'Every value has a type. int is a whole number like 75, float is a decimal like 1.5, str is text in quotes like Explorer, and bool is True or False. Types decide which operations work: you can add two numbers, but mixing text and numbers raises a TypeError unless you convert first. Use type(value) to ask Python what a value is — it is the quickest way to debug a surprising result.',
+                        'content' => 'Every value has a type. int is a whole number like 75, float is a decimal like 1.5, str is text in quotes like Explorer, and bool is True or False. Types decide which operations work: you can add two numbers, but mixing text and numbers raises a TypeError unless you convert first. Use type(value) to ask Python what a value is; it is the quickest way to debug a surprising result.',
                         'example_code' => "level = 3\nname = 'Nova'\nalive = True\nprint(type(level))",
                         'expected_output' => "<class 'int'>",
                     ],
@@ -77,43 +71,195 @@ class CourseSeeder extends Seeder
                     [
                         'title' => 'Strings',
                         'learning_objective' => 'Join and format text with concatenation and f-strings.',
-                        'content' => 'Strings are sequences of characters wrapped in quotes. Join them with + (concatenation), repeat them with *, and embed live values with an f-string: prefix the quote with f and place variables inside curly braces, for example f\'Level {level}\'. f-strings keep messages readable while the values underneath change, and you will use them constantly for character introductions and status lines.',
+                        'content' => "Strings are sequences of characters wrapped in quotes. Join them with + (concatenation), repeat them with *, and embed live values with an f-string: prefix the quote with f and place variables inside curly braces, for example f'Level {level}'. f-strings keep messages readable while the values underneath change, and you will use them constantly for character introductions and status lines.",
                         'example_code' => "name = 'Nova'\nlevel = 3\nprint(f'{name} reached level {level}')",
                         'expected_output' => 'Nova reached level 3',
                     ],
-                ],
-            ],
-            [
-                'title' => 'Putting It Together',
-                'description' => 'Mix types and solve small multi-step problems.',
-                'lessons' => [
                     [
                         'title' => 'Combining Expressions',
                         'learning_objective' => 'Build expressions that mix variables and operators.',
-                        'content' => 'An expression is a value plus the operators that combine it — energy + reserve, or (a + b) * 2. Expressions can be nested, and Python resolves them using operator precedence: parentheses first, then powers, then multiplication and division, then addition and subtraction. Store an expression in a variable when you need its result again. Combining simple pieces into one clear expression is the core of every program you will write.',
+                        'content' => 'An expression is a value plus the operators that combine it, such as energy + reserve or (a + b) * 2. Expressions can be nested, and Python resolves them using operator precedence: parentheses first, then powers, then multiplication and division, then addition and subtraction. Store an expression in a variable when you need its result again. Combining simple pieces into one clear expression is the core of every program you will write.',
                         'example_code' => "energy = 40\nreserve = 15\ntotal = energy + reserve\nprint(total)",
                         'expected_output' => '55',
                     ],
                     [
                         'title' => 'Type Conversion',
                         'learning_objective' => 'Convert between text and numbers with int(), float(), and str().',
-                        'content' => 'Values read from input() arrive as strings, so arithmetic on them needs a conversion first. int(\'75\') turns text into a whole number, float(\'1.5\') into a decimal, and str(75) turns a number back into text for printing. A conversion fails with ValueError when the text is not a valid number, so always convert to the type your calculation actually needs and check the message when it fails.',
+                        'content' => "Values read from input() arrive as strings, so arithmetic on them needs a conversion first. int('75') turns text into a whole number, float('1.5') into a decimal, and str(75) turns a number back into text for printing. A conversion fails with ValueError when the text is not a valid number, so always convert to the type your calculation actually needs and check the message when it fails.",
                         'example_code' => "age_text = '12'\nage = int(age_text)\nprint(age + 1)",
                         'expected_output' => '13',
                     ],
                     [
                         'title' => 'Basic Problem Solving',
                         'learning_objective' => 'Break a small problem into steps and solve it with code.',
-                        'content' => 'Real problems are solved in order: understand the input and the desired output, break the task into small steps, write those steps as lines of code, then run and adjust. Debugging is part of programming rather than a sign of failure — read the traceback, find the line it names, and inspect the value there with print(). This lesson combines variables, conversion, and expressions in one small puzzle.',
+                        'content' => 'Real problems are solved in order: understand the input and the desired output, break the task into small steps, write those steps as lines of code, then run and adjust. Debugging is part of programming rather than a sign of failure; read the traceback, find the line it names, and inspect the value there with print(). This lesson combines variables, conversion, and expressions in one small puzzle.',
                         'example_code' => "treasure = '40'\ntotal = int(treasure) * 2\nprint(total)",
                         'expected_output' => '80',
+                    ],
+                ],
+            ],
+            [
+                'title' => 'First Commands',
+                'description' => 'Control a program by calling functions in the right sequence.',
+                'lessons' => [
+                    [
+                        'title' => 'Meet Your Character',
+                        'learning_objective' => 'Recognise functions and call them with arguments.',
+                        'content' => 'A function is a reusable command you run by writing its name followed by parentheses. Python comes with built-in functions you already met: print() displays a value, len() measures text, and type() reports a value kind. The values you pass inside the parentheses are arguments. Calling a function is one line of code that does a specific job for you, which keeps programs short and readable.',
+                        'example_code' => "name = 'Nova'\nprint(len(name))",
+                        'expected_output' => '4',
+                    ],
+                    [
+                        'title' => 'First Movement',
+                        'learning_objective' => 'Call a function with a single argument.',
+                        'content' => "Arguments tell a function what to work on. Writing print('right') passes the text right into print, which displays it. Arguments can be values stored in variables as well: the function receives the value, not the name. One call does one job, and Python runs calls in the order you write them, from top to bottom.",
+                        'example_code' => "direction = 'right'\nprint(direction)",
+                        'expected_output' => 'right',
+                    ],
+                    [
+                        'title' => 'Movement Sequences',
+                        'learning_objective' => 'Understand sequential execution of function calls.',
+                        'content' => 'Programs run from top to bottom, one line at a time; this is called sequential execution. Each print() runs only after the previous line finishes, so the order of your calls decides the order of the output. When a result looks wrong, check the sequence first: reordering two lines often explains the whole problem.',
+                        'example_code' => "print('step 1')\nprint('step 2')\nprint('step 3')",
+                        'expected_output' => "step 1\nstep 2\nstep 3",
+                    ],
+                    [
+                        'title' => 'Directions',
+                        'learning_objective' => 'Pass different arguments to change a function behaviour.',
+                        'content' => "The same function can do different jobs depending on its arguments. print('left') and print('right') both call print, but the message changes. Variables work too: store a direction once, then pass it around. Choosing the right argument is how you control what a function does without rewriting it.",
+                        'example_code' => "direction = 'up'\nprint(f'Moving {direction}')",
+                        'expected_output' => 'Moving up',
+                    ],
+                    [
+                        'title' => 'Coordinates',
+                        'learning_objective' => 'Combine values into a position with existing functions.',
+                        'content' => 'A position is just two numbers kept together. You can print them, join them into text with an f-string, or pass them to a function as separate arguments. Keeping related values together and labelling them clearly makes it easy to track where the character is as the program runs.',
+                        'example_code' => "x = 3\ny = 4\nprint(f'Position: ({x}, {y})')",
+                        'expected_output' => 'Position: (3, 4)',
+                    ],
+                    [
+                        'title' => 'Final Challenge',
+                        'learning_objective' => 'Combine function calls in the correct sequence.',
+                        'content' => 'This challenge brings the world together: several calls, each with its own argument, executed in order. Plan the sequence on paper first, write one line per action, then run the program and compare the output with your plan. When they match, you have commanded the program exactly as intended.',
+                        'example_code' => "print('start')\nprint('move right')\nprint('move up')\nprint('goal reached')",
+                        'expected_output' => "start\nmove right\nmove up\ngoal reached",
+                    ],
+                ],
+            ],
+            [
+                'title' => 'Making Decisions',
+                'description' => 'Make your programs respond to different situations with conditions.',
+                'lessons' => [
+                    [
+                        'title' => 'True or False',
+                        'learning_objective' => 'Use boolean values as the basis of every condition.',
+                        'content' => 'Booleans are the values True and False, and they are what conditions are made of. Python evaluates the expression after if and gets a boolean back. Many built-in checks produce one directly: len(name) > 4 asks whether the text is longer than four characters. Every decision in your future programs starts with a value like this.',
+                        'example_code' => "ready = len('Nova') > 2\nprint(ready)",
+                        'expected_output' => 'True',
+                    ],
+                    [
+                        'title' => 'Comparisons',
+                        'learning_objective' => 'Compare values with ==, !=, >, <, >=, and <=.',
+                        'content' => 'Comparison operators compare two values and return a boolean: == equal, != not equal, > greater, < smaller, and >= or <= for the inclusive versions. Comparisons work on numbers and text, and text compares alphabetically. Beware the classic trap: = assigns a value while == asks a question.',
+                        'example_code' => "score = 80\nprint(score >= 50)",
+                        'expected_output' => 'True',
+                    ],
+                    [
+                        'title' => 'Logical Operators',
+                        'learning_objective' => 'Combine conditions with and, or, and not.',
+                        'content' => 'and, or, and not combine conditions. and requires both sides to be True, or needs only one, and not flips a boolean. Chain them to express complex rules in a single readable line, and use parentheses whenever the intent could be ambiguous.',
+                        'example_code' => "has_key = True\nhas_map = False\nprint(has_key and not has_map)",
+                        'expected_output' => 'True',
+                    ],
+                    [
+                        'title' => 'If Statements',
+                        'learning_objective' => 'Run a block of code only when a condition is true.',
+                        'content' => 'An if statement runs its indented block only when the condition after it is True. The colon starts the block and indentation defines it. If the condition is False, the block is skipped entirely. One condition, two outcomes: this is how programs stop being linear and start responding to data.',
+                        'example_code' => "energy = 75\nif energy >= 50:\n    print('OPEN')",
+                        'expected_output' => 'OPEN',
+                    ],
+                    [
+                        'title' => 'Else and Elif',
+                        'learning_objective' => 'Handle alternative outcomes with else and elif.',
+                        'content' => 'else covers every case the if did not take, and elif (else if) checks another condition in between. Order matters: Python checks from top to bottom and stops at the first True branch, so put the most specific conditions first and leave else as the final fallback.',
+                        'example_code' => "energy = 20\nif energy >= 50:\n    print('OPEN')\nelse:\n    print('LOCKED')",
+                        'expected_output' => 'LOCKED',
+                    ],
+                    [
+                        'title' => 'Nested Conditions',
+                        'learning_objective' => 'Combine decisions by nesting one condition inside another.',
+                        'content' => 'An if can live inside another if block when a decision depends on a previous one. Each level adds indentation. Nest only as deep as the problem needs; deeply nested code gets hard to read, and later you will learn flatter alternatives such as combining conditions with and.',
+                        'example_code' => "has_key = True\ndoor_locked = True\nif has_key:\n    if door_locked:\n        print('UNLOCK')",
+                        'expected_output' => 'UNLOCK',
+                    ],
+                    [
+                        'title' => 'Final Challenge',
+                        'learning_objective' => 'Navigate a maze using comparisons and branches.',
+                        'content' => 'Navigate with everything at once: compare values, combine them with logical operators, and choose between routes with if, elif, and else. Write the decision first in plain words, then translate each part into a condition. Test every branch by changing the input until you have seen each route taken.',
+                        'example_code' => "path_clear = False\nif path_clear:\n    print('GO')\nelif not path_clear:\n    print('TURN')",
+                        'expected_output' => 'TURN',
+                    ],
+                ],
+            ],
+            [
+                'title' => 'Repetition',
+                'description' => 'Automate repetitive work with while and for loops.',
+                'lessons' => [
+                    [
+                        'title' => 'Introduction to Loops',
+                        'learning_objective' => 'Explain why loops exist and repeat an action.',
+                        'content' => 'Loops repeat a block of code without copying lines. Whenever the same instruction must run several times, a loop says how many times (or until when) instead of repeating yourself. Repetition done by the program is faster, safer, and easier to change: edit one line and every repetition updates.',
+                        'example_code' => "for _ in range(3):\n    print('charge')\nprint('full')",
+                        'expected_output' => "charge\ncharge\ncharge\nfull",
+                    ],
+                    [
+                        'title' => 'While Loops',
+                        'learning_objective' => 'Repeat a block while a condition stays true.',
+                        'content' => 'A while loop repeats as long as its condition stays True. Because the condition is re-checked every pass, something inside the block must eventually change it, or the loop runs forever. Use while when you do not know in advance how many repetitions you need, such as moving until you arrive.',
+                        'example_code' => "steps = 3\nwhile steps > 0:\n    print('step')\n    steps -= 1",
+                        'expected_output' => "step\nstep\nstep",
+                    ],
+                    [
+                        'title' => 'For Loops',
+                        'learning_objective' => 'Walk through a sequence one item at a time.',
+                        'content' => 'A for loop walks through a sequence one item at a time, running the block for each item. It is the safest loop because it always ends when the sequence does. Use it when you already have the values to process, such as a list of inventory items or a range of tiles.',
+                        'example_code' => "for tile in range(3):\n    print(tile)",
+                        'expected_output' => "0\n1\n2",
+                    ],
+                    [
+                        'title' => 'Range',
+                        'learning_objective' => 'Control loop counts with range(start, stop, step).',
+                        'content' => 'range(stop) generates whole numbers from 0 up to, but not including, stop. It also accepts a start and a step: range(2, 8, 2) produces 2, 4, 6. Pair range() with for to repeat an action an exact number of times, which is exactly what moving a set number of tiles needs.',
+                        'example_code' => "for distance in range(2, 8, 2):\n    print(distance)",
+                        'expected_output' => "2\n4\n6",
+                    ],
+                    [
+                        'title' => 'Break and Continue',
+                        'learning_objective' => 'Control loop flow with break and continue.',
+                        'content' => 'break leaves the loop immediately; continue skips the rest of the current pass and starts the next one. Both give you fine control: stop when an objective is reached with break, skip obstacles with continue. Use them sparingly, because a loop full of skips is hard to follow.',
+                        'example_code' => "for step in range(5):\n    if step == 3:\n        break\n    print(step)",
+                        'expected_output' => "0\n1\n2",
+                    ],
+                    [
+                        'title' => 'Nested Loops',
+                        'learning_objective' => 'Walk a grid with one loop inside another.',
+                        'content' => 'One loop inside another runs the inner loop completely for every pass of the outer loop. Together they naturally walk a grid: the outer loop moves through rows, the inner through columns. Keep the indentation clear, because the inner block runs far more often than the outer one.',
+                        'example_code' => "for row in range(2):\n    for column in range(3):\n        print(f'{row},{column}')",
+                        'expected_output' => "0,0\n0,1\n0,2\n1,0\n1,1\n1,2",
+                    ],
+                    [
+                        'title' => 'Final Challenge',
+                        'learning_objective' => 'Combine loops and conditions to solve a larger maze.',
+                        'content' => 'Combine both loop types with a decision: traverse a grid or repeat an action until a condition changes, using the smallest loop you can. Count the repetitions your plan needs, pick for or while accordingly, and verify the output against a hand-traced run of the first few steps.',
+                        'example_code' => "for row in range(2):\n    for column in range(3):\n        if row == 1 and column == 2:\n            print('goal')",
+                        'expected_output' => 'goal',
                     ],
                 ],
             ],
         ];
 
         foreach ($chapters as $chapterIndex => $chapter) {
-            $chapterModel = $babySteps->chapters()->updateOrCreate(
+            $chapterModel = $python->chapters()->updateOrCreate(
                 ['order_number' => $chapterIndex + 1],
                 [
                     'title' => $chapter['title'],
@@ -129,27 +275,5 @@ class CourseSeeder extends Seeder
                 );
             }
         }
-
-        Course::query()->updateOrCreate(
-            ['slug' => 'javascript-fundamentals'],
-            [
-                'title' => 'JavaScript Fundamentals',
-                'language' => 'javascript',
-                'description' => 'Learn the building blocks behind interactive websites and modern web apps.',
-                'difficulty' => 'beginner',
-                'is_published' => false,
-            ],
-        );
-
-        Course::query()->updateOrCreate(
-            ['slug' => 'html-css-fundamentals'],
-            [
-                'title' => 'HTML & CSS Fundamentals',
-                'language' => 'html-css',
-                'description' => 'Understand page structure and styling as you shape your first web pages.',
-                'difficulty' => 'beginner',
-                'is_published' => false,
-            ],
-        );
     }
 }

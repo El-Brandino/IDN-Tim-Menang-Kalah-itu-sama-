@@ -1,47 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AchievementCard from '../components/AchievementCard.jsx';
+import CourseProgressCard from '../components/CourseProgressCard.jsx';
 import Icon from '../components/Icon.jsx';
-import Badge from '../components/ui/Badge.jsx';
+import Avatar from '../components/ui/Avatar.jsx';
 import { ButtonLink } from '../components/ui/Button.jsx';
 import Card from '../components/ui/Card.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
 import ErrorState from '../components/ui/ErrorState.jsx';
-import LevelIndicator from '../components/ui/LevelIndicator.jsx';
 import LoadingState from '../components/ui/LoadingState.jsx';
 import PageHeader from '../components/ui/PageHeader.jsx';
 import ProgressBar from '../components/ui/ProgressBar.jsx';
-import XPIndicator from '../components/ui/XPIndicator.jsx';
+import ProgressRing from '../components/ui/ProgressRing.jsx';
 import { apiRequest } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
-
-function languageMark(language = '') {
-    return (
-        {
-            python: 'PY',
-            javascript: 'JS',
-            'html-css': '</>',
-        }[language] ?? language.slice(0, 2).toUpperCase()
-    );
-}
-
-function formatActivityDate(value) {
-    if (!value) {
-        return null;
-    }
-
-    const date = new Date(value);
-
-    return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString();
-}
-
-function statusLabel(status) {
-    if (status === 'completed') {
-        return 'Completed';
-    }
-
-    return status === 'in_progress' ? 'In progress' : 'Started';
-}
 
 export default function Dashboard() {
     const { user, updateUser } = useAuth();
@@ -85,7 +57,8 @@ export default function Dashboard() {
     const current = dashboard?.continue_learning;
     const level = dashboard?.level;
     const totalXp = dashboard?.user?.xp ?? user?.xp ?? 0;
-    const activeCourses = progress.filter((item) => item.course);
+    const activeCourses = progress.filter((item) => item.course && item.status !== 'completed');
+    const completedCourses = progress.filter((item) => item.course && item.status === 'completed');
 
     function retryLoad() {
         setIsLoading(true);
@@ -137,44 +110,49 @@ export default function Dashboard() {
                             </div>
 
                             {current ? (
-                                <div className="continue-learning">
-                                    <div className="continue-learning-head">
-                                        <span aria-hidden="true" className="continue-mark">
-                                            <Icon name={current.challenge_id ? 'code' : 'book'} />
-                                        </span>
-                                        <div>
-                                            <p className="type-mono-label">{current.course_title}</p>
-                                            <h3 className="type-h3">
-                                                {current.challenge_id ? current.challenge_title : current.lesson_title}
-                                            </h3>
-                                            <p className="continue-learning-note">
-                                                {current.challenge_id ? `${current.lesson_title} · ` : ''}
-                                                {current.progress_percentage}% of the course complete
-                                            </p>
-                                        </div>
+                                <div className="continue-hero">
+                                    <div className="continue-hero-media">
+                                        <img
+                                            alt=""
+                                            aria-hidden="true"
+                                            onError={(event) => {
+                                                event.currentTarget.style.display = 'none';
+                                            }}
+                                            src="/images/courses/python.png"
+                                        />
                                     </div>
 
-                                    <ProgressBar
-                                        label="Course progress"
-                                        showValue
-                                        tone={current.progress_percentage === 100 ? 'success' : 'primary'}
-                                        value={current.progress_percentage}
-                                    />
+                                    <div className="continue-hero-progress">
+                                        <ProgressBar
+                                            ariaLabel="Course progress"
+                                            size="sm"
+                                            tone={current.progress_percentage === 100 ? 'success' : 'primary'}
+                                            value={current.progress_percentage}
+                                        />
+                                        <span className="continue-hero-percent">{current.progress_percentage}%</span>
+                                    </div>
 
-                                    <div className="continue-learning-actions">
-                                        <ButtonLink
-                                            to={
-                                                current.challenge_id
-                                                    ? `/challenges/${current.challenge_id}`
-                                                    : `/lessons/${current.lesson_id}`
-                                            }
-                                        >
-                                            {current.challenge_id ? 'Continue coding quest' : 'Continue lesson'}{' '}
-                                            <Icon name="arrow" />
-                                        </ButtonLink>
-                                        <ButtonLink to={`/courses/${current.course_id}`} variant="secondary">
-                                            Course overview
-                                        </ButtonLink>
+                                    <div className="continue-hero-copy">
+                                        <p className="type-mono-label">COURSE</p>
+                                        <h3 className="continue-hero-title">{current.course_title}</h3>
+                                        <p className="continue-hero-next">
+                                            Next exercise:{' '}
+                                            {current.challenge_id ? current.challenge_title : current.lesson_title}
+                                        </p>
+                                        <div className="continue-hero-actions">
+                                            <ButtonLink
+                                                to={
+                                                    current.challenge_id
+                                                        ? `/challenges/${current.challenge_id}`
+                                                        : `/lessons/${current.lesson_id}`
+                                                }
+                                            >
+                                                Continue Learning <Icon name="arrow" />
+                                            </ButtonLink>
+                                            <ButtonLink to={`/courses/${current.course_id}`} variant="ghost">
+                                                View course
+                                            </ButtonLink>
+                                        </div>
                                     </div>
                                 </div>
                             ) : progress.length > 0 ? (
@@ -184,7 +162,7 @@ export default function Dashboard() {
                                             Explore another course <Icon name="arrow" />
                                         </ButtonLink>
                                     }
-                                    description="Your current learning paths are complete. Your progress is saved — choose another course whenever you are ready for a new concept."
+                                    description="Your current learning paths are complete. Your progress is saved, so choose another course whenever you are ready for a new concept."
                                     icon="check"
                                     title="Your current learning paths are complete"
                                 />
@@ -203,27 +181,24 @@ export default function Dashboard() {
                         </Card>
 
                         <Card className="dashboard-level-card" padding="lg">
-                            <div className="section-heading-row">
-                                <div>
-                                    <p className="type-mono-label dashboard-card-label">Learner level</p>
-                                    <h2 className="type-h2">Your progress</h2>
+                            <div className="level-hero">
+                                <ProgressRing
+                                    label={`Level ${level?.level ?? user?.level ?? 1} progress`}
+                                    size={104}
+                                    stroke={8}
+                                    tone="primary"
+                                    value={level?.level_progress_percentage ?? 0}
+                                >
+                                    <Avatar name={displayUser?.name ?? 'Learner'} size="lg" />
+                                </ProgressRing>
+
+                                <div className="level-hero-copy">
+                                    <p className="level-hero-level">Level {level?.level ?? user?.level ?? 1}</p>
+                                    <p className="level-hero-xp">
+                                        {totalXp} XP · {level?.xp_to_next_level ?? 100} XP to next level
+                                    </p>
                                 </div>
-                                <LevelIndicator level={level?.level ?? user?.level ?? 1} />
                             </div>
-
-                            <div className="dashboard-xp-row">
-                                <XPIndicator xp={totalXp} />
-                                <span className="dashboard-xp-caption">
-                                    {level?.xp_to_next_level ?? 100} XP to next level
-                                </span>
-                            </div>
-
-                            <ProgressBar
-                                label="Progress to next level"
-                                showValue
-                                value={level?.level_progress_percentage ?? 0}
-                                valueLabel={`${level?.xp_in_level ?? 0}/100 XP`}
-                            />
 
                             <p className="dashboard-level-note">
                                 {dashboard?.overall_progress_percentage ?? 0}% average course progress ·{' '}
@@ -276,35 +251,14 @@ export default function Dashboard() {
                             </div>
 
                             {activeCourses.length > 0 ? (
-                                <div className="dashboard-course-list">
+                                <div className="dashboard-progress-grid">
                                     {activeCourses.slice(0, 4).map((item) => (
-                                        <div className="dashboard-course-row" key={item.id}>
-                                            <span aria-hidden="true" className="course-mark course-mark-sm">
-                                                {languageMark(item.course.language)}
-                                            </span>
-                                            <div className="dashboard-course-copy">
-                                                <div className="dashboard-course-head">
-                                                    <h3>{item.course.title}</h3>
-                                                    <Badge variant={item.status === 'completed' ? 'success' : 'primary'}>
-                                                        {statusLabel(item.status)}
-                                                    </Badge>
-                                                </div>
-                                                <ProgressBar
-                                                    ariaLabel={`${item.course.title} progress`}
-                                                    size="sm"
-                                                    tone={item.status === 'completed' ? 'success' : 'primary'}
-                                                    value={item.progress_percentage}
-                                                />
-                                            </div>
-                                            <ButtonLink
-                                                aria-label={`Open ${item.course.title}`}
-                                                size="sm"
-                                                to={`/courses/${item.course.id}`}
-                                                variant="ghost"
-                                            >
-                                                Open <Icon name="arrow" />
-                                            </ButtonLink>
-                                        </div>
+                                        <CourseProgressCard
+                                            course={item.course}
+                                            key={item.id}
+                                            progress={item.progress_percentage}
+                                            status={item.status}
+                                        />
                                     ))}
                                 </div>
                             ) : (
@@ -329,38 +283,21 @@ export default function Dashboard() {
                                 </div>
                             </div>
 
-                            {dashboard?.recent_activity?.length ? (
-                                <ol className="activity-list">
-                                    {dashboard.recent_activity.map((item, index) => {
-                                        const completedAt = formatActivityDate(item.completed_at);
-
-                                        return (
-                                            <li className="activity-item" key={`${item.type}-${item.completed_at}-${index}`}>
-                                                <span
-                                                    aria-hidden="true"
-                                                    className={`activity-icon${item.type === 'challenge' ? ' is-challenge' : ''}`}
-                                                >
-                                                    <Icon name={item.type === 'challenge' ? 'code' : 'book'} />
-                                                </span>
-                                                <div className="activity-copy">
-                                                    <p className="activity-title">
-                                                        {item.type === 'challenge'
-                                                            ? 'Completed coding quest'
-                                                            : 'Completed lesson'}
-                                                    </p>
-                                                    <p className="activity-detail">
-                                                        {item.title} · {item.course}
-                                                    </p>
-                                                </div>
-                                                {completedAt && <span className="activity-date">{completedAt}</span>}
-                                            </li>
-                                        );
-                                    })}
-                                </ol>
+                            {completedCourses.length > 0 ? (
+                                <div className="dashboard-progress-grid">
+                                    {completedCourses.slice(0, 4).map((item) => (
+                                        <CourseProgressCard
+                                            course={item.course}
+                                            key={item.id}
+                                            progress={item.progress_percentage}
+                                            status={item.status}
+                                        />
+                                    ))}
+                                </div>
                             ) : (
                                 <p className="dashboard-inline-empty">
-                                    <Icon name="clock" /> No activity yet. Your first completed lesson will start
-                                    your learning history.
+                                    <Icon name="clock" /> No completed courses yet. Finish a learning path and it
+                                    will show up here.
                                 </p>
                             )}
                         </Card>

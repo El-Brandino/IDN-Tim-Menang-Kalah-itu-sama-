@@ -10,16 +10,6 @@ import PageHeader from '../components/ui/PageHeader.jsx';
 import ProgressBar from '../components/ui/ProgressBar.jsx';
 import { apiRequest } from '../api.js';
 
-function languageMark(language = '') {
-    return (
-        {
-            python: 'PY',
-            javascript: 'JS',
-            'html-css': '</>',
-        }[language] ?? language.slice(0, 2).toUpperCase()
-    );
-}
-
 function formatDate(value) {
     if (!value) {
         return null;
@@ -150,9 +140,6 @@ export default function MyLearningPage() {
                             return (
                                 <Card className="learning-progress-card" key={item.id} padding="lg">
                                     <div className="learning-progress-top">
-                                        <span aria-hidden="true" className="course-mark">
-                                            {languageMark(item.course?.language)}
-                                        </span>
                                         <Badge variant={completed ? 'success' : 'primary'}>
                                             {completed ? 'Completed' : 'In progress'}
                                         </Badge>

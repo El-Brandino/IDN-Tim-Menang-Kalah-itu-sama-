@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Challenge;
 use App\Models\Course;
 use App\Services\Judge0HealthCheckService;
 use App\Services\RecalculateCourseProgressService;
@@ -11,16 +12,18 @@ class PythonChallengeSeeder extends Seeder
 {
     public function run(): void
     {
-        $babySteps = Course::query()->where('slug', 'baby-steps')->first();
-        if ($babySteps === null) {
+        $python = Course::query()->where('slug', 'python')->first();
+        if ($python === null) {
             return;
         }
+
+        Challenge::query()->delete();
 
         $runnerIsVerified = (bool) config('judge0.enabled')
             && (bool) config('judge0.verified')
             && app(Judge0HealthCheckService::class)->check()['healthy'];
 
-        $chapters = $babySteps->chapters()
+        $chapters = $python->chapters()
             ->with(['lessons' => fn ($query) => $query->orderBy('order_number')])
             ->orderBy('order_number')
             ->get();
@@ -39,7 +42,7 @@ class PythonChallengeSeeder extends Seeder
             ],
             [
                 'title' => 'Greet the world',
-                'instructions' => 'Print Hello, World! exactly — the classic first program of every explorer.',
+                'instructions' => 'Print Hello, World! exactly: the classic first program of every explorer.',
                 'starter_code' => "print('Hello')",
                 'xp_reward' => 25,
                 'difficulty' => 'beginner',
@@ -157,6 +160,6 @@ class PythonChallengeSeeder extends Seeder
             }
         }
 
-        app(RecalculateCourseProgressService::class)->recalculateForCourse($babySteps);
+        app(RecalculateCourseProgressService::class)->recalculateForCourse($python);
     }
 }
