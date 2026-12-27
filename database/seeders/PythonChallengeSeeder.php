@@ -11,8 +11,8 @@ class PythonChallengeSeeder extends Seeder
 {
     public function run(): void
     {
-        $python = Course::query()->where('slug', 'python-fundamentals')->first();
-        if ($python === null) {
+        $babySteps = Course::query()->where('slug', 'baby-steps')->first();
+        if ($babySteps === null) {
             return;
         }
 
@@ -20,37 +20,112 @@ class PythonChallengeSeeder extends Seeder
             && (bool) config('judge0.verified')
             && app(Judge0HealthCheckService::class)->check()['healthy'];
 
-        $lessons = $python->lessons()->orderBy('lessons.order_number')->take(3)->get();
+        $chapters = $babySteps->chapters()
+            ->with(['lessons' => fn ($query) => $query->orderBy('order_number')])
+            ->orderBy('order_number')
+            ->get();
+        $lessons = $chapters->flatMap(fn ($chapter) => $chapter->lessons);
+
         $challenges = [
             [
-                'title' => 'Restore the energy cell',
-                'instructions' => 'Create a variable named energy with the value 75, then print it to restore the cell.',
+                'title' => 'Send the first signal',
+                'instructions' => 'Print exactly Python online so the station confirms your connection.',
+                'starter_code' => "print('')",
+                'xp_reward' => 20,
+                'difficulty' => 'beginner',
+                'hints' => ['Wrap the message in quotes inside print().', 'The output must match exactly: Python online.'],
+                'game_config' => ['grid' => ['rows' => 3, 'columns' => 5, 'start' => 10, 'goal' => 14, 'path' => [10, 11, 12, 13, 14]], 'objective' => 'Light up the path with your first message.'],
+                'tests' => [[null, 'Python online', false]],
+            ],
+            [
+                'title' => 'Greet the world',
+                'instructions' => 'Print Hello, World! exactly — the classic first program of every explorer.',
+                'starter_code' => "print('Hello')",
+                'xp_reward' => 25,
+                'difficulty' => 'beginner',
+                'hints' => ['print() can wrap any text in quotes.', 'Check the comma, the capital letters, and the exclamation mark.'],
+                'game_config' => ['grid' => ['rows' => 3, 'columns' => 5, 'start' => 10, 'goal' => 8, 'path' => [10, 11, 12, 13, 8]], 'objective' => 'Open the gate with the classic greeting.'],
+                'tests' => [[null, 'Hello, World!', false], [null, 'Hello, World!', true]],
+            ],
+            [
+                'title' => 'Repair the scanner',
+                'instructions' => 'The scanner program has a syntax error on its first line. Fix it so both messages print.',
+                'starter_code' => "print('Scanning'\nprint('Done')",
+                'xp_reward' => 30,
+                'difficulty' => 'beginner',
+                'hints' => ['Every ( opened by print( must be closed with ).', 'Run the program and read the line the error points to.'],
+                'game_config' => ['grid' => ['rows' => 3, 'columns' => 5, 'start' => 10, 'goal' => 0, 'path' => [10, 5, 0]], 'objective' => 'Repair the scan to unlock the door.'],
+                'tests' => [[null, "Scanning\nDone", false]],
+            ],
+            [
+                'title' => 'Store the energy reading',
+                'instructions' => 'Set the variable energy to 75 so the cell reports its full charge.',
                 'starter_code' => "energy = 0\nprint(energy)",
+                'xp_reward' => 35,
+                'difficulty' => 'beginner',
+                'hints' => ['Reassign the variable with energy = 75 before printing it.'],
+                'game_config' => ['grid' => ['rows' => 3, 'columns' => 5, 'start' => 10, 'goal' => 3, 'path' => [10, 11, 7, 3]], 'objective' => 'Charge the cell to power the route.'],
+                'tests' => [[null, '75', false]],
+            ],
+            [
+                'title' => 'Set the character sheet',
+                'instructions' => "Create name = 'Nova', level = 3, and ready = True, then print all three separated by spaces.",
+                'starter_code' => "name = ''\nlevel = 0\nready = False\nprint(name, level, ready)",
                 'xp_reward' => 40,
                 'difficulty' => 'beginner',
-                'hints' => ['Assign 75 with energy = 75.', 'Print the variable with print(energy).'],
-                'game_config' => ['grid' => ['rows' => 3, 'columns' => 5, 'start' => 10, 'goal' => 4, 'path' => [10, 9, 8, 3, 4]], 'objective' => 'Power the cell to open the next tile.'],
-                'tests' => [[null, '75', false], [null, '75', true]],
+                'hints' => ['print(a, b, c) separates values with a single space.', 'Strings need quotes; numbers and True do not.'],
+                'game_config' => ['grid' => ['rows' => 3, 'columns' => 5, 'start' => 10, 'goal' => 4, 'path' => [10, 6, 7, 8, 4]], 'objective' => 'Fill the passport to identify the explorer.'],
+                'tests' => [[null, 'Nova 3 True', false], [null, 'Nova 3 True', true]],
             ],
             [
-                'title' => 'Combine the reserve cells',
-                'instructions' => 'Read two whole numbers from standard input, add them, and print the total.',
-                'starter_code' => "first = int(input())\nsecond = int(input())\nprint(first + second)",
+                'title' => 'Multiply the step distance',
+                'instructions' => 'Read two whole numbers from standard input and print their product (multiplication).',
+                'starter_code' => "first = int(input())\nsecond = int(input())\nprint(first)",
+                'xp_reward' => 45,
+                'difficulty' => 'beginner',
+                'hints' => ['Multiply with *, not +.', 'Convert both inputs with int() before calculating.'],
+                'game_config' => ['grid' => ['rows' => 3, 'columns' => 5, 'start' => 10, 'goal' => 4, 'path' => [10, 6, 2, 3, 4]], 'objective' => 'Scale the bridge to cross safely.'],
+                'tests' => [['5\n4', '20', false], ['3\n3', '9', true]],
+            ],
+            [
+                'title' => 'Build the introduction',
+                'instructions' => 'Read a name and a level, then print an introduction like Nova is level 3 using an f-string.',
+                'starter_code' => "name = input()\nlevel = input()\nprint(name)",
                 'xp_reward' => 50,
                 'difficulty' => 'beginner',
-                'hints' => ['Use int(input()) to read each number.', 'Print first + second.'],
-                'game_config' => ['grid' => ['rows' => 3, 'columns' => 5, 'start' => 10, 'goal' => 2, 'path' => [10, 9, 8, 7, 2]], 'objective' => 'Combine both cells to unlock the power route.'],
-                'tests' => [['30\n15', '45', false], ['12\n8', '20', true]],
+                'hints' => ['Prefix the string with f and put variables inside curly braces.', 'Keep the words is level exactly as required.'],
+                'game_config' => ['grid' => ['rows' => 3, 'columns' => 5, 'start' => 10, 'goal' => 3, 'path' => [10, 5, 6, 7, 3]], 'objective' => 'Announce the explorer to open the roster.'],
+                'tests' => [['Nova\n3', 'Nova is level 3', false], ['Ada\n7', 'Ada is level 7', true]],
             ],
             [
-                'title' => 'Check the airlock threshold',
-                'instructions' => 'Read the energy value. Print OPEN when it is at least 50; otherwise print LOCKED.',
-                'starter_code' => "energy = int(input())\nif energy >= 50:\n    print('OPEN')\nelse:\n    print('LOCKED')",
+                'title' => 'Combine the reserves',
+                'instructions' => 'Read two whole numbers and print (first + second) * 2.',
+                'starter_code' => "first = int(input())\nsecond = int(input())\nprint(first + second)",
                 'xp_reward' => 60,
                 'difficulty' => 'beginner',
-                'hints' => ['Compare energy with 50 using >=.', 'Put OPEN under if and LOCKED under else.'],
-                'game_config' => ['grid' => ['rows' => 3, 'columns' => 5, 'start' => 10, 'goal' => 0, 'path' => [10, 5, 0]], 'objective' => 'Choose the correct route through the airlock.'],
-                'tests' => [['75', 'OPEN', false], ['20', 'LOCKED', false], ['50', 'OPEN', true], ['49', 'LOCKED', true]],
+                'hints' => ['Parentheses change the order of operations.', 'Multiply AFTER adding.'],
+                'game_config' => ['grid' => ['rows' => 3, 'columns' => 5, 'start' => 10, 'goal' => 9, 'path' => [10, 11, 12, 13, 8, 9]], 'objective' => 'Double the reserves to flood the corridor.'],
+                'tests' => [['5\n2', '14', false], ['10\n0', '20', true]],
+            ],
+            [
+                'title' => 'Convert the treasure',
+                'instructions' => 'The treasure arrives as text. Read it, convert it to a whole number, add 10, and print the result.',
+                'starter_code' => "treasure = input()\nprint(treasure)",
+                'xp_reward' => 70,
+                'difficulty' => 'beginner',
+                'hints' => ['Wrap the value with int() before adding.', 'You cannot add a number to text directly.'],
+                'game_config' => ['grid' => ['rows' => 3, 'columns' => 5, 'start' => 10, 'goal' => 2, 'path' => [10, 11, 7, 6, 2]], 'objective' => 'Convert the loot to claim the chest.'],
+                'tests' => [['40', '50', false], ['7', '17', true]],
+            ],
+            [
+                'title' => 'The Baby Steps trial',
+                'instructions' => 'Read two values, convert them to whole numbers, add them, and print the result as Total: <sum>.',
+                'starter_code' => "first = input()\nsecond = input()\nprint(first + second)",
+                'xp_reward' => 100,
+                'difficulty' => 'intermediate',
+                'hints' => ['Convert both inputs with int() before adding.', "Build the message with an f-string: f'Total: {total}'"],
+                'game_config' => ['grid' => ['rows' => 3, 'columns' => 5, 'start' => 10, 'goal' => 4, 'path' => [10, 5, 6, 7, 8, 4]], 'objective' => 'Solve the final puzzle to complete the world.'],
+                'tests' => [['30\n15', 'Total: 45', false], ['12\n8', 'Total: 20', true]],
             ],
         ];
 
@@ -82,6 +157,6 @@ class PythonChallengeSeeder extends Seeder
             }
         }
 
-        app(RecalculateCourseProgressService::class)->recalculateForCourse($python);
+        app(RecalculateCourseProgressService::class)->recalculateForCourse($babySteps);
     }
 }
