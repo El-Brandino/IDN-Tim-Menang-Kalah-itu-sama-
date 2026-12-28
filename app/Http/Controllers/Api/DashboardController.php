@@ -52,6 +52,8 @@ class DashboardController extends Controller
                 'challenge_title' => $continueChallenge?->title,
                 'course_id' => $continue->course->id,
                 'course_title' => $continue->course->title,
+                'course_slug' => $continue->course->slug,
+                'course_language' => $continue->course->language,
                 'progress_percentage' => $continue->progress_percentage,
             ] : null,
             'recent_activity' => $recentLessons->map(fn ($item) => [

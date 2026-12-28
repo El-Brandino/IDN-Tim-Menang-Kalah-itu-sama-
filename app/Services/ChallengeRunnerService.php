@@ -96,6 +96,30 @@ class ChallengeRunnerService
         ];
     }
 
+    /**
+     * Execute one source file once and report the raw outcome.
+     *
+     * @return array{status: string, stdout: string, stderr: ?string, execution_time: ?int}
+     */
+    public function runOnce(string $sourceCode, string $language, ?string $stdin = null): array
+    {
+        if (! config('judge0.enabled')) {
+            throw new RunnerException('runner_disabled', 'Code execution is temporarily unavailable.', 'runner_unavailable');
+        }
+
+        $languageId = $this->languageId($language);
+        $deadline = microtime(true) + (int) config('judge0.total_execution_timeout');
+        $result = $this->execute($sourceCode, $languageId, $stdin, $deadline);
+        $statusId = (int) data_get($result, 'status.id', 0);
+
+        return [
+            'status' => $statusId === 3 ? 'accepted' : $this->executionStatus($statusId, $result),
+            'stdout' => is_string($result['stdout'] ?? null) ? $result['stdout'] : '',
+            'stderr' => is_string($result['stderr'] ?? null) ? $result['stderr'] : null,
+            'execution_time' => is_numeric($result['time'] ?? null) ? (int) round(((float) $result['time']) * 1000) : null,
+        ];
+    }
+
     private function languageId(string $language): int
     {
         $languageId = config('judge0.languages.'.$language);

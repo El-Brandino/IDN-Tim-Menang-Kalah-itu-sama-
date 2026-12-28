@@ -1,28 +1,52 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import ChallengeCard from '../components/ChallengeCard.jsx';
 import Icon from '../components/Icon.jsx';
 import Badge from '../components/ui/Badge.jsx';
-import Breadcrumbs from '../components/ui/Breadcrumbs.jsx';
 import Button, { ButtonLink } from '../components/ui/Button.jsx';
-import Card from '../components/ui/Card.jsx';
 import ErrorState from '../components/ui/ErrorState.jsx';
 import LoadingState from '../components/ui/LoadingState.jsx';
-import PageHeader from '../components/ui/PageHeader.jsx';
 import ProgressBar from '../components/ui/ProgressBar.jsx';
 import { apiRequest } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
+
+const CodeEditor = lazy(() => import('../components/CodeEditor.jsx'));
+
+const CONSOLE_TAGS = {
+    info: '[INFO]',
+    wait: '[WAIT]',
+    out: '[OUT]',
+    ok: '[OK]',
+    fail: '[FAIL]',
+    error: '[ERROR]',
+};
+
+function consoleTag(kind) {
+    return CONSOLE_TAGS[kind] ?? '[INFO]';
+}
+
+function levelLabel(orderNumber) {
+    return `Level ${String(orderNumber ?? 1).padStart(2, '0')}`;
+}
+
+function firstLines(text, maxLines = 6) {
+    return String(text).split('\n').slice(0, maxLines).join('\n');
+}
 
 export default function LessonPage() {
     const { lessonId } = useParams();
     const { updateUser } = useAuth();
     const [lesson, setLesson] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
-    const [isSaving, setIsSaving] = useState(false);
     const [error, setError] = useState('');
     const [errorCode, setErrorCode] = useState(null);
-    const [xpEarned, setXpEarned] = useState(null);
     const [retry, setRetry] = useState(0);
+    const [sourceCode, setSourceCode] = useState('');
+    const [isRunning, setIsRunning] = useState(false);
+    const [result, setResult] = useState(null);
+    const [lines, setLines] = useState([]);
+    const [xpEarned, setXpEarned] = useState(null);
+    const [materialOpen, setMaterialOpen] = useState(false);
 
     useEffect(() => {
         let isMounted = true;
@@ -30,13 +54,24 @@ export default function LessonPage() {
         setLesson(null);
         setError('');
         setErrorCode(null);
+        setResult(null);
         setXpEarned(null);
+        setMaterialOpen(false);
+        setLines([]);
 
         apiRequest(`/api/lessons/${lessonId}`)
             .then((response) => {
-                if (isMounted) {
-                    setLesson(response.data);
+                if (!isMounted) {
+                    return;
                 }
+
+                const data = response.data;
+                setLesson(data);
+                setSourceCode(data.example_code ?? '');
+                setLines([
+                    { kind: 'info', text: `${levelLabel(data.order_number)} loaded.` },
+                    { kind: 'wait', text: 'Run your code to see what happened.' },
+                ]);
             })
             .catch((requestError) => {
                 if (isMounted) {
@@ -55,33 +90,65 @@ export default function LessonPage() {
         };
     }, [lessonId, retry]);
 
-    async function completeLesson() {
-        setError('');
-        setErrorCode(null);
-        setIsSaving(true);
+    async function runCode() {
+        if (isRunning || !lesson) {
+            return;
+        }
+
+        setIsRunning(true);
+        setLines((previous) => [...previous, { kind: 'wait', text: 'Running your code in the sandbox…' }]);
 
         try {
-            const response = await apiRequest(`/api/lessons/${lessonId}/complete`, { method: 'POST' });
-            setLesson(response.lesson);
-            setXpEarned(response.xp_earned);
+            const response = await apiRequest(`/api/lessons/${lessonId}/run`, {
+                method: 'POST',
+                body: { source_code: sourceCode },
+            });
 
-            if (response.xp_earned > 0) {
-                apiRequest('/api/user')
-                    .then((userResponse) => updateUser(userResponse.user))
-                    .catch(() => {});
+            const next = [];
+
+            if (response.stdout) {
+                next.push({ kind: 'out', text: response.stdout });
+            }
+
+            if (response.stderr) {
+                next.push({ kind: 'error', text: firstLines(response.stderr) });
+            }
+
+            if (response.success) {
+                next.push({
+                    kind: 'ok',
+                    text: response.lesson_completed
+                        ? `Goal reached. Lesson completed.${response.xp_earned > 0 ? ` +${response.xp_earned} XP earned.` : ''}`
+                        : 'Goal reached. Finish the coding quest to complete this lesson.',
+                });
+            } else {
+                next.push({ kind: 'fail', text: response.reason ?? 'The goal was not reached.' });
+            }
+
+            setLines((previous) => [...previous, ...next]);
+            setResult(response);
+
+            if (response.success && response.lesson_completed) {
+                setLesson((previous) => (previous ? { ...previous, completed: true } : previous));
+                setXpEarned(response.xp_earned);
+
+                if (response.xp_earned > 0) {
+                    apiRequest('/api/user')
+                        .then((userResponse) => updateUser(userResponse.user))
+                        .catch(() => {});
+                }
             }
         } catch (requestError) {
-            setError(requestError.message);
-            setErrorCode(requestError.code);
+            setLines((previous) => [...previous, { kind: 'error', text: requestError.message }]);
+            setResult({ success: false, execution_status: requestError.code ?? 'error' });
         } finally {
-            setIsSaving(false);
+            setIsRunning(false);
         }
     }
 
     if (isLoading) {
         return (
-            <div className="page-container page-container-reading">
-                <Breadcrumbs items={[{ label: 'Explore Courses', to: '/courses' }, { label: 'Lesson' }]} />
+            <div className="page-container">
                 <LoadingState message="Loading lesson…" />
             </div>
         );
@@ -91,8 +158,7 @@ export default function LessonPage() {
         const locked = errorCode === 'lesson_locked';
 
         return (
-            <div className="page-container page-container-reading">
-                <Breadcrumbs items={[{ label: 'Explore Courses', to: '/courses' }, { label: 'Lesson' }]} />
+            <div className="page-container">
                 <ErrorState
                     action={
                         <ButtonLink to="/courses" variant="secondary">
@@ -109,91 +175,181 @@ export default function LessonPage() {
     }
 
     const coursePath = lesson.course ? `/courses/${lesson.course.id}` : '/courses';
+    const worldTitle = lesson.chapter?.title ?? lesson.course?.title ?? 'Lesson';
+    const isGrid = lesson.sandbox_mode === 'grid';
     const challenges = lesson.challenges ?? (lesson.challenge ? [lesson.challenge] : []);
-    const hasChallenges = challenges.length > 0;
     const completedChallenges = challenges.filter((challenge) => challenge.completed).length;
-    const allChallengesCompleted = hasChallenges && completedChallenges === challenges.length;
     const challengePercentage =
         challenges.length > 0 ? Math.round((completedChallenges / challenges.length) * 100) : 0;
-
-    const breadcrumbs = [{ label: 'Explore Courses', to: '/courses' }];
-    if (lesson.course) {
-        breadcrumbs.push({ label: lesson.course.title, to: coursePath });
-    }
-    breadcrumbs.push({ label: `Lesson ${lesson.order_number}` });
+    const statusLabel = result
+        ? result.success
+            ? 'Goal reached'
+            : (result.execution_status ?? 'not accepted')
+        : 'Not run yet';
 
     return (
-        <div className="page-container page-container-reading lesson-page">
-            <PageHeader
-                actions={
-                    lesson.completed ? (
-                        <Badge icon={<Icon name="check" />} variant="success">
-                            Completed
-                        </Badge>
-                    ) : (
-                        <Badge variant="primary">In progress</Badge>
-                    )
-                }
-                breadcrumbs={breadcrumbs}
-                description={lesson.learning_objective}
-                eyebrow={`Lesson ${lesson.order_number}`}
-                title={lesson.title}
-            />
+        <div className="page-container lesson-workspace-page">
+            <div className="lesson-workspace">
+                <aside className="lesson-panel card">
+                    <header className="lesson-panel-head">
+                        <span className="lesson-panel-world">{worldTitle}</span>
+                        <span className="lesson-panel-number">
+                            LESSON {String(lesson.order_number).padStart(2, '0')}
+                        </span>
+                    </header>
 
-            {lesson.completed && (
-                <div aria-live="polite" className="inline-alert inline-alert-success" role="status">
-                    <Icon name="check" />
-                    <span>
-                        Lesson completed. Your course progress has been saved.
-                        {xpEarned > 0 ? ` +${xpEarned} XP earned.` : ''}
-                    </span>
-                </div>
-            )}
+                    <p className="type-mono-label lesson-panel-crumb">
+                        {lesson.course?.title ?? 'Course'} / {worldTitle}
+                    </p>
+                    <h1 className="lesson-panel-title">{lesson.title}</h1>
 
-            {error && (
-                <div aria-live="polite" className="inline-alert inline-alert-error" role="alert">
-                    <Icon name="alert" />
-                    <span>{error}</span>
-                </div>
-            )}
+                    {lesson.content && (
+                        <div className={`lesson-material${materialOpen ? ' is-open' : ''}`}>
+                            <p>{lesson.content}</p>
+                            <button
+                                className="lesson-material-toggle"
+                                onClick={() => setMaterialOpen((open) => !open)}
+                                type="button"
+                            >
+                                {materialOpen ? 'Show less' : 'Read more'}
+                            </button>
+                        </div>
+                    )}
 
-            <Card className="lesson-article" padding="lg">
-                <section aria-labelledby="lesson-idea-heading">
-                    <p className="type-mono-label lesson-section-label">The concept</p>
-                    <h2 className="type-h2" id="lesson-idea-heading">
-                        Understand the idea
-                    </h2>
-                    <p className="lesson-content">{lesson.content}</p>
-                </section>
-
-                {lesson.example_code && (
-                    <section aria-labelledby="lesson-example-heading" className="lesson-example-section">
-                        <p className="type-mono-label lesson-section-label">Example</p>
-                        <h2 className="type-h2" id="lesson-example-heading">
-                            See it in code
-                        </h2>
-                        <div className="lesson-code-block">
-                            <div className="lesson-code-header">
-                                <span className="type-mono-label">Code example</span>
-                            </div>
-                            <pre className="lesson-code">
+                    {lesson.example_code && (
+                        <section className="lesson-block">
+                            <p className="type-mono-label">Your first command</p>
+                            <pre className="lesson-block-code">
                                 <code>{lesson.example_code}</code>
                             </pre>
-                        </div>
-                        {lesson.expected_output && (
-                            <div className="lesson-expected-output">
-                                <span className="type-mono-label">Expected output</span>
-                                <pre>
+                        </section>
+                    )}
+
+                    <section className="lesson-block">
+                        <p className="type-mono-label">What to do</p>
+                        <p className="lesson-block-text">{lesson.learning_objective}</p>
+                    </section>
+
+                    <section className="lesson-hint">
+                        <p className="type-mono-label">Hint</p>
+                        {isGrid ? (
+                            <p className="lesson-block-text">
+                                Guide the robot to the flag without bumping into a wall.
+                            </p>
+                        ) : lesson.expected_output ? (
+                            <>
+                                <p className="lesson-block-text">Your program must print:</p>
+                                <pre className="lesson-block-code">
                                     <code>{lesson.expected_output}</code>
                                 </pre>
-                            </div>
+                            </>
+                        ) : (
+                            <p className="lesson-block-text">Run the example, then adjust it until it works.</p>
                         )}
                     </section>
-                )}
-            </Card>
 
-            {hasChallenges ? (
-                <Card className="lesson-quests-panel" padding="lg">
+                    <nav aria-label="Lesson navigation" className="lesson-panel-nav">
+                        {lesson.previous_lesson_id ? (
+                            <ButtonLink size="sm" to={`/lessons/${lesson.previous_lesson_id}`} variant="ghost">
+                                <Icon name="back" /> Previous
+                            </ButtonLink>
+                        ) : (
+                            <span />
+                        )}
+                        <ButtonLink size="sm" to={coursePath} variant="ghost">
+                            Course
+                        </ButtonLink>
+                        {lesson.next_lesson_id && lesson.next_lesson_unlocked ? (
+                            <ButtonLink size="sm" to={`/lessons/${lesson.next_lesson_id}`} variant="ghost">
+                                Next <Icon name="arrow" />
+                            </ButtonLink>
+                        ) : (
+                            <span className="lesson-next-locked">
+                                <Icon name="lock" /> Locked
+                            </span>
+                        )}
+                    </nav>
+                </aside>
+
+                <section aria-label="Gameplay" className="lesson-stage">
+                    {isGrid ? (
+                        <div className="lesson-stage-placeholder">
+                            <Icon name="code" />
+                            <p>Gameplay view arrives with the world art. Your code still runs and the goal is checked.</p>
+                        </div>
+                    ) : result?.stdout ? (
+                        <pre className="lesson-stage-output">
+                            <code>{result.stdout}</code>
+                        </pre>
+                    ) : (
+                        <div className="lesson-stage-placeholder">
+                            <Icon name="code" />
+                            <p>Run your code to see the output here.</p>
+                        </div>
+                    )}
+                </section>
+
+                <section aria-label="Code editor" className="lesson-editor card">
+                    <header className="lesson-pane-head">
+                        <span className="type-mono-label">controller.py</span>
+                        <Button
+                            disabled={isRunning}
+                            isLoading={isRunning}
+                            loadingLabel="Running…"
+                            onClick={runCode}
+                            size="sm"
+                        >
+                            Run code
+                        </Button>
+                    </header>
+
+                    <div className="lesson-editor-body">
+                        <Suspense fallback={<div className="lesson-editor-fallback">Loading editor…</div>}>
+                            <CodeEditor language={lesson.course?.language ?? 'python'} onChange={setSourceCode} value={sourceCode} />
+                        </Suspense>
+                    </div>
+                </section>
+
+                <section aria-label="Console" className="lesson-console card">
+                    <header className="lesson-pane-head">
+                        <span className="lesson-pane-title">Console</span>
+                        <span className="type-mono-label">Output</span>
+                    </header>
+
+                    <ol aria-live="polite" className="lesson-console-lines">
+                        {lines.map((line, index) => (
+                            <li className={`console-line console-line-${line.kind}`} key={`${line.kind}-${index}`}>
+                                <span className="console-tag">{consoleTag(line.kind)}</span>
+                                <span className="console-text">{line.text}</span>
+                            </li>
+                        ))}
+                    </ol>
+
+                    <footer
+                        className={`lesson-console-status${result ? (result.success ? ' is-success' : ' is-failed') : ''}`}
+                    >
+                        {statusLabel}
+                    </footer>
+                </section>
+            </div>
+
+            {xpEarned > 0 && (
+                <div aria-live="polite" className="inline-alert inline-alert-success" role="status">
+                    <Icon name="check" />
+                    <span>Lesson completed. +{xpEarned} XP earned.</span>
+                </div>
+            )}
+
+            {lesson.completed && xpEarned === null && (
+                <div className="lesson-completed-flag">
+                    <Badge icon={<Icon name="check" />} variant="success">
+                        Completed
+                    </Badge>
+                </div>
+            )}
+
+            {challenges.length > 0 && (
+                <section aria-label="Coding quests" className="lesson-quests-panel card">
                     <div className="section-heading-row">
                         <div>
                             <p className="type-mono-label lesson-section-label">Practice</p>
@@ -201,22 +357,16 @@ export default function LessonPage() {
                                 {challenges.length === 1 ? 'Coding quest' : 'Coding quests'}
                             </h2>
                         </div>
-                        <Badge variant={allChallengesCompleted ? 'success' : 'primary'}>
+                        <Badge variant={completedChallenges === challenges.length ? 'success' : 'primary'}>
                             {completedChallenges}/{challenges.length} completed
                         </Badge>
                     </div>
-
-                    <p className="lesson-quests-intro">
-                        {challenges.length === 1
-                            ? 'Solve the coding quest to complete this lesson. Your lesson stays in progress until the backend accepts your solution.'
-                            : `This lesson has ${challenges.length} coding quests. Complete every quest to finish the lesson.`}
-                    </p>
 
                     {challenges.length > 1 && (
                         <ProgressBar
                             label="Coding quest progress"
                             showValue
-                            tone={allChallengesCompleted ? 'success' : 'primary'}
+                            tone={completedChallenges === challenges.length ? 'success' : 'primary'}
                             value={challengePercentage}
                             valueLabel={`${completedChallenges}/${challenges.length} quests`}
                         />
@@ -232,64 +382,8 @@ export default function LessonPage() {
                             />
                         ))}
                     </div>
-                </Card>
-            ) : (
-                <Card className="lesson-quests-panel" padding="lg">
-                    <div className="section-heading-row">
-                        <div>
-                            <p className="type-mono-label lesson-section-label">Wrap up</p>
-                            <h2 className="type-h2">Finish this lesson</h2>
-                        </div>
-                    </div>
-                    <p className="lesson-quests-intro">
-                        {lesson.completed
-                            ? 'This lesson is complete. You can review the concept and example any time.'
-                            : 'Mark this lesson complete when you are ready. Your progress will be saved to your account.'}
-                    </p>
-                    <div className="lesson-complete-actions">
-                        <Button
-                            disabled={lesson.completed || isSaving}
-                            isLoading={isSaving}
-                            loadingLabel="Saving progress…"
-                            onClick={completeLesson}
-                            variant={lesson.completed ? 'secondary' : 'primary'}
-                        >
-                            {lesson.completed ? (
-                                <>
-                                    <Icon name="check" /> Lesson completed
-                                </>
-                            ) : (
-                                <>
-                                    Mark lesson complete <Icon name="check" />
-                                </>
-                            )}
-                        </Button>
-                    </div>
-                </Card>
+                </section>
             )}
-
-            <nav aria-label="Lesson navigation" className="lesson-footer-nav card">
-                <div className="lesson-footer-links">
-                    {lesson.previous_lesson_id && (
-                        <ButtonLink size="sm" to={`/lessons/${lesson.previous_lesson_id}`} variant="secondary">
-                            <Icon name="back" /> Previous lesson
-                        </ButtonLink>
-                    )}
-                    <ButtonLink size="sm" to={coursePath} variant="ghost">
-                        Course overview
-                    </ButtonLink>
-                </div>
-
-                {lesson.next_lesson_id && lesson.next_lesson_unlocked ? (
-                    <ButtonLink size="sm" to={`/lessons/${lesson.next_lesson_id}`} variant="secondary">
-                        Next lesson <Icon name="arrow" />
-                    </ButtonLink>
-                ) : lesson.next_lesson_id ? (
-                    <span className="lesson-next-locked">
-                        <Icon name="lock" /> Next lesson unlocks when this lesson is complete
-                    </span>
-                ) : null}
-            </nav>
         </div>
     );
 }

@@ -24,7 +24,7 @@ class CodingChallengeTest extends TestCase
         app(CourseSeeder::class)->run();
         app(PythonChallengeSeeder::class)->run();
 
-        $challenge = Challenge::query()->where('title', 'Restore the energy cell')->firstOrFail();
+        $challenge = Challenge::query()->where('title', 'Send the first signal')->firstOrFail();
         $this->assertFalse($challenge->is_published);
         $this->actingAs(User::factory()->create())
             ->getJson("/api/challenges/{$challenge->id}")
@@ -39,7 +39,7 @@ class CodingChallengeTest extends TestCase
         app(CourseSeeder::class)->run();
         app(PythonChallengeSeeder::class)->run();
 
-        $challenge = Challenge::query()->where('title', 'Restore the energy cell')->firstOrFail();
+        $challenge = Challenge::query()->where('title', 'Send the first signal')->firstOrFail();
         $challenge->update(['is_published' => true]);
 
         $this->actingAs(User::factory()->create())
@@ -57,7 +57,7 @@ class CodingChallengeTest extends TestCase
         app(CourseSeeder::class)->run();
         app(PythonChallengeSeeder::class)->run();
 
-        $challenge = Challenge::query()->where('title', 'Restore the energy cell')->firstOrFail();
+        $challenge = Challenge::query()->where('title', 'Send the first signal')->firstOrFail();
         $this->assertFalse($challenge->is_published);
     }
 
@@ -69,7 +69,7 @@ class CodingChallengeTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->getJson("/api/challenges/{$challenge->id}")
             ->assertOk()
-            ->assertJsonPath('data.title', 'Restore the energy cell')
+            ->assertJsonPath('data.title', 'Send the first signal')
             ->assertJsonPath('data.progress.completed', false)
             ->assertDontSee('expected_output')
             ->assertDontSee('input_data');
@@ -88,7 +88,7 @@ class CodingChallengeTest extends TestCase
                 return Http::response(['token' => 'judge-token'], 201);
             }
 
-            return Http::response(['status' => ['id' => 3, 'description' => 'Accepted'], 'stdout' => "75\n", 'time' => '0.01']);
+            return Http::response(['status' => ['id' => 3, 'description' => 'Accepted'], 'stdout' => "Python online\n", 'time' => '0.01']);
         });
 
         $this->actingAs($user)->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => ''])
@@ -99,17 +99,17 @@ class CodingChallengeTest extends TestCase
         $response = $this->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => "energy = 75\nprint(energy)"]);
         $response->assertOk()
             ->assertJsonPath('execution_status', 'accepted')
-            ->assertJsonPath('passed_tests', 2)
+            ->assertJsonPath('passed_tests', 1)
             ->assertJsonPath('challenge_completed', true)
-            ->assertJsonPath('xp_earned', 40)
-            ->assertJsonPath('output', '75')
+            ->assertJsonPath('xp_earned', 20)
+            ->assertJsonPath('output', 'Python online')
             ->assertJsonPath('attempts', 1)
             ->assertJsonPath('best_score', 100)
-            ->assertJsonPath('course_progress', 25)
+            ->assertJsonPath('course_progress', 5)
             ->assertJsonPath('course.id', $challenge->lesson->chapter->course_id)
-            ->assertJsonPath('course.title', 'Python Fundamentals')
+            ->assertJsonPath('course.title', 'Python')
             ->assertJsonPath('next_lesson.id', $nextLesson->id)
-            ->assertJsonPath('next_lesson.title', 'Operators: Add the reserves');
+            ->assertJsonPath('next_lesson.title', 'Hello, World!');
 
         $this->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => "energy = 75\nprint(energy)"])
             ->assertOk()
@@ -117,7 +117,7 @@ class CodingChallengeTest extends TestCase
             ->assertJsonPath('attempts', 2)
             ->assertJsonPath('best_score', 100);
 
-        $this->assertSame(40, $user->fresh()->xp);
+        $this->assertSame(20, $user->fresh()->xp);
         $this->assertDatabaseHas('user_challenge_progress', [
             'user_id' => $user->id,
             'challenge_id' => $challenge->id,
@@ -134,13 +134,13 @@ class CodingChallengeTest extends TestCase
             'user_id' => $user->id,
             'challenge_id' => $challenge->id,
             'execution_status' => 'accepted',
-            'passed_tests' => 2,
-            'total_tests' => 2,
-            'execution_time' => 20,
+            'passed_tests' => 1,
+            'total_tests' => 1,
+            'execution_time' => 10,
         ]);
         $this->assertDatabaseHas('user_course_progress', [
             'user_id' => $user->id,
-            'progress_percentage' => 25,
+            'progress_percentage' => 5,
         ]);
         Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/submissions?')
             && $request->isJson()
@@ -290,10 +290,12 @@ class CodingChallengeTest extends TestCase
         Http::fake(['https://ce.judge0.com/languages/71' => Http::response(['id' => 71])]);
         app(CourseSeeder::class)->run();
         app(PythonChallengeSeeder::class)->run();
-        $challenge = Course::query()->where('slug', 'python-fundamentals')->firstOrFail()->lessons()->firstOrFail()->challenges()->firstOrFail();
+        $firstChallenge = Course::query()->where('slug', 'python')->firstOrFail()->lessons()->firstOrFail()->challenges()->firstOrFail();
+        $challenge = Challenge::query()->where('title', 'Greet the world')->firstOrFail();
+        $phase = 'unlock';
         $pollCount = 0;
         Http::preventStrayRequests();
-        Http::fake(function (Request $request) use (&$pollCount) {
+        Http::fake(function (Request $request) use (&$phase, &$pollCount) {
             if (str_contains($request->url(), '/languages/')) {
                 return Http::response(['id' => 71]);
             }
@@ -301,20 +303,30 @@ class CodingChallengeTest extends TestCase
                 return Http::response(['token' => 'judge-token'], 201);
             }
 
+            if ($phase === 'unlock') {
+                return Http::response(['status' => ['id' => 3, 'description' => 'Accepted'], 'stdout' => "Python online\n"]);
+            }
+
             $pollCount++;
 
             return Http::response([
                 'status' => ['id' => 3, 'description' => 'Accepted'],
-                'stdout' => $pollCount === 1 ? "75\n" : "999\n",
+                'stdout' => $pollCount === 1 ? "Hello, World!\n" : "999\n",
             ]);
         });
 
-        $this->actingAs(User::factory()->create())
-            ->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => 'print(75)'])
+        $user = User::factory()->create();
+        $this->actingAs($user)
+            ->postJson("/api/challenges/{$firstChallenge->id}/run", ['source_code' => "print('Python online')"])
+            ->assertOk()
+            ->assertJsonPath('execution_status', 'accepted');
+
+        $phase = 'hidden';
+        $this->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => "print('Hello, World!')"])
             ->assertOk()
             ->assertJsonPath('execution_status', 'wrong_answer')
             ->assertJsonPath('passed_tests', 1)
-            ->assertJsonPath('output', '75')
+            ->assertJsonPath('output', 'Hello, World!')
             ->assertJsonPath('error_message', 'A hidden test did not pass.')
             ->assertDontSee('999');
     }
@@ -478,7 +490,7 @@ class CodingChallengeTest extends TestCase
                 return Http::response(['token' => 'judge-token'], 201);
             }
 
-            return Http::response(['status' => ['id' => 3, 'description' => 'Accepted'], 'stdout' => "75\n", 'time' => '0.01']);
+            return Http::response(['status' => ['id' => 3, 'description' => 'Accepted'], 'stdout' => "Python online\n", 'time' => '0.01']);
         });
         $this->actingAs($user);
 
@@ -489,21 +501,21 @@ class CodingChallengeTest extends TestCase
         $this->assertSame(0, $user->fresh()->xp);
         $this->assertDatabaseMissing('user_lesson_progress', ['user_id' => $user->id, 'lesson_id' => $lesson->id, 'status' => 'completed']);
 
-        $this->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => "energy = 75\nprint(energy)"])
+        $this->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => "print('Python online')"])
             ->assertOk()
             ->assertJsonPath('execution_status', 'accepted')
             ->assertJsonPath('challenge_completed', true)
-            ->assertJsonPath('xp_earned', 40)
+            ->assertJsonPath('xp_earned', 20)
             ->assertJsonPath('next_lesson.id', $nextLesson->id);
 
-        $this->assertSame(40, $user->fresh()->xp);
+        $this->assertSame(20, $user->fresh()->xp);
         $this->assertDatabaseHas('user_lesson_progress', ['user_id' => $user->id, 'lesson_id' => $lesson->id, 'status' => 'completed']);
-        $this->assertDatabaseHas('user_course_progress', ['user_id' => $user->id, 'progress_percentage' => 25]);
+        $this->assertDatabaseHas('user_course_progress', ['user_id' => $user->id, 'progress_percentage' => 5]);
         $this->getJson("/api/lessons/{$nextLesson->id}")->assertOk()->assertJsonPath('data.locked', false);
         $this->postJson("/api/lessons/{$lesson->id}/complete")
             ->assertOk()
             ->assertJsonPath('xp_earned', 0);
-        $this->assertSame(40, $user->fresh()->xp);
+        $this->assertSame(20, $user->fresh()->xp);
     }
 
     public function test_runner_maps_challenge_language_to_the_configured_judge0_language_id(): void
@@ -520,7 +532,7 @@ class CodingChallengeTest extends TestCase
                 return Http::response(['token' => 'judge-token'], 201);
             }
 
-            return Http::response(['status' => ['id' => 3, 'description' => 'Accepted'], 'stdout' => "75\n", 'time' => '0.01']);
+            return Http::response(['status' => ['id' => 3, 'description' => 'Accepted'], 'stdout' => "Python online\n", 'time' => '0.01']);
         });
 
         $this->actingAs(User::factory()->create())
@@ -571,16 +583,16 @@ class CodingChallengeTest extends TestCase
 
             return $pollCount < 2
                 ? Http::response(['status' => ['id' => 2, 'description' => 'Processing']])
-                : Http::response(['status' => ['id' => 3, 'description' => 'Accepted'], 'stdout' => "75\n", 'time' => '0.01']);
+                : Http::response(['status' => ['id' => 3, 'description' => 'Accepted'], 'stdout' => "Python online\n", 'time' => '0.01']);
         });
 
         $this->actingAs(User::factory()->create())
-            ->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => "energy = 75\nprint(energy)"])
+            ->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => "print('Python online')"])
             ->assertOk()
             ->assertJsonPath('execution_status', 'accepted')
-            ->assertJsonPath('passed_tests', 2);
+            ->assertJsonPath('passed_tests', 1);
 
-        $this->assertSame(3, $pollCount);
+        $this->assertSame(2, $pollCount);
     }
 
     public function test_submission_history_is_authenticated_and_scoped_to_the_current_user(): void
@@ -615,6 +627,6 @@ class CodingChallengeTest extends TestCase
         app(CourseSeeder::class)->run();
         app(PythonChallengeSeeder::class)->run();
 
-        return Course::query()->where('slug', 'python-fundamentals')->firstOrFail()->lessons()->firstOrFail()->challenges()->firstOrFail();
+        return Course::query()->where('slug', 'python')->firstOrFail()->lessons()->firstOrFail()->challenges()->firstOrFail();
     }
 }

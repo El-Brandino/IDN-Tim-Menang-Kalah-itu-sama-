@@ -4,13 +4,17 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Learning\CompleteLessonRequest;
+use App\Http\Requests\RunLessonRequest;
 use App\Http\Resources\CourseProgressResource;
 use App\Http\Resources\LessonResource;
 use App\Models\Lesson;
 use App\Models\User;
 use App\Services\ChallengeRequiredException;
 use App\Services\CompleteLessonService;
+use App\Services\Judge0HealthCheckService;
 use App\Services\LearningPathService;
+use App\Services\LessonSandboxService;
+use App\Services\RunnerException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\JsonResponse;
@@ -78,6 +82,107 @@ class LessonController extends Controller
             'course_progress' => (new CourseProgressResource($result['course_progress']))->resolve($request),
             'xp_earned' => $result['xp_earned'],
         ]);
+    }
+
+    public function run(
+        RunLessonRequest $request,
+        int $lesson,
+        LessonSandboxService $sandbox,
+        CompleteLessonService $completion,
+        LearningPathService $learningPath,
+        Judge0HealthCheckService $health,
+    ): JsonResponse {
+        /** @var User $user */
+        $user = $request->user();
+        $lesson = $this->publishedLesson($lesson);
+
+        if (! $learningPath->isLessonUnlocked($user, $lesson)) {
+            return response()->json(['message' => 'Complete the previous lesson to unlock this one.', 'error_code' => 'lesson_locked'], 403);
+        }
+
+        if (! config('judge0.enabled') || ! config('judge0.verified')) {
+            return $this->runnerUnavailable('runner_unverified', 'The coding runner has not been verified yet.', retryable: false);
+        }
+
+        $healthResult = $health->check();
+        if (! $healthResult['healthy']) {
+            return $this->healthUnavailable($healthResult);
+        }
+
+        try {
+            $result = $sandbox->run($lesson, $request->string('source_code')->toString());
+        } catch (RunnerException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+                'error_code' => $exception->errorCode,
+                'retryable' => $exception->retryable,
+                'execution_status' => $exception->executionStatus,
+                'success' => false,
+                'xp_earned' => 0,
+            ], $exception->httpStatus);
+        }
+
+        $xpEarned = 0;
+        $lessonCompleted = false;
+        $courseProgress = null;
+
+        if ($result['success']) {
+            try {
+                $outcome = $completion->complete($user, $lesson);
+                $xpEarned = (int) $outcome['xp_earned'];
+                $lessonCompleted = true;
+                $courseProgress = $user->courseProgress()->where('course_id', $lesson->chapter->course->getKey())->value('progress_percentage');
+            } catch (ChallengeRequiredException) {
+                $lessonCompleted = false;
+            }
+        }
+
+        $lesson->load([
+            'userProgress' => fn (Relation $progress) => $progress->whereBelongsTo($user),
+            'challenges' => fn (Relation $challenges) => $challenges->where('is_published', true)->orderBy('id')->select(['id', 'lesson_id', 'title'])->with(['userProgress' => fn (Relation $progress) => $progress->whereBelongsTo($user)]),
+        ]);
+        $this->attachNavigation($lesson, $learningPath);
+
+        return response()->json([
+            'mode' => $result['mode'],
+            'success' => $result['success'],
+            'execution_status' => $result['status'],
+            'stdout' => $result['stdout'],
+            'stderr' => $result['stderr'],
+            'trace' => $result['trace'],
+            'reason' => $result['reason'],
+            'execution_time' => $result['execution_time'],
+            'lesson_completed' => $lessonCompleted,
+            'xp_earned' => $xpEarned,
+            'course_progress' => $courseProgress,
+            'next_lesson_id' => $lessonCompleted ? $lesson->getAttribute('next_lesson_id') : null,
+            'next_lesson_unlocked' => (bool) $lesson->getAttribute('next_lesson_unlocked'),
+        ]);
+    }
+
+    private function runnerUnavailable(string $code, string $message, bool $retryable = true): JsonResponse
+    {
+        return response()->json([
+            'message' => $message,
+            'error_code' => $code,
+            'retryable' => $retryable,
+            'execution_status' => 'runner_unavailable',
+            'success' => false,
+        ], 503);
+    }
+
+    /** @param array{healthy: bool, status: string, message: string} $health */
+    private function healthUnavailable(array $health): JsonResponse
+    {
+        $code = match ($health['status']) {
+            'authentication_failure' => 'runner_authentication_failure',
+            'timeout' => 'runner_timeout',
+            'connection_failure' => 'runner_connection_failure',
+            'unexpected_response' => 'runner_protocol_error',
+            default => 'runner_provider_error',
+        };
+
+        return $this->runnerUnavailable($code, $health['message']);
     }
 
     private function publishedLesson(int $lesson): Lesson

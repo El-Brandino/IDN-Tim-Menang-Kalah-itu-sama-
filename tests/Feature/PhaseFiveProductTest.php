@@ -9,6 +9,7 @@ use App\Models\Course;
 use App\Models\Lesson;
 use App\Models\User;
 use App\Services\CompleteChallengeService;
+use App\Services\LearningPathService;
 use Database\Seeders\AchievementSeeder;
 use Database\Seeders\CourseSeeder;
 use Database\Seeders\PythonChallengeSeeder;
@@ -30,7 +31,7 @@ class PhaseFiveProductTest extends TestCase
     public function test_lessons_unlock_in_order_and_completion_awards_xp_once(): void
     {
         $user = User::factory()->create();
-        $lessons = Course::query()->where('slug', 'python-fundamentals')->firstOrFail()->lessons()->orderBy('order_number')->get();
+        $lessons = app(LearningPathService::class)->orderedLessons(Course::query()->where('slug', 'python')->firstOrFail())->values();
         $this->actingAs($user);
 
         $this->getJson('/api/lessons/'.$lessons[1]->id)->assertForbidden()->assertJsonPath('error_code', 'lesson_locked');
@@ -47,7 +48,7 @@ class PhaseFiveProductTest extends TestCase
     public function test_dashboard_profile_and_achievements_return_authenticated_database_data(): void
     {
         $user = User::factory()->create(['xp' => 125, 'level' => 2]);
-        $lesson = Course::query()->where('slug', 'python-fundamentals')->firstOrFail()->lessons()->firstOrFail();
+        $lesson = Course::query()->where('slug', 'python')->firstOrFail()->lessons()->firstOrFail();
         $this->actingAs($user);
         $this->postJson('/api/lessons/'.$lesson->id.'/complete')->assertOk();
 
@@ -81,7 +82,7 @@ class PhaseFiveProductTest extends TestCase
     public function test_progress_tracks_course_completion_and_resume_location(): void
     {
         $user = User::factory()->create();
-        $lessons = Course::query()->where('slug', 'python-fundamentals')->firstOrFail()->lessons()->orderBy('order_number')->get();
+        $lessons = app(LearningPathService::class)->orderedLessons(Course::query()->where('slug', 'python')->firstOrFail())->values();
         $this->actingAs($user);
         foreach ($lessons as $lesson) {
             $this->postJson('/api/lessons/'.$lesson->id.'/complete')->assertOk();
@@ -97,7 +98,7 @@ class PhaseFiveProductTest extends TestCase
         Http::preventStrayRequests();
         Http::fake(['https://ce.judge0.com/languages/71' => Http::response(['id' => 71])]);
         $user = User::factory()->create();
-        $lessons = Course::query()->where('slug', 'python-fundamentals')->firstOrFail()->lessons()->orderBy('lessons.order_number')->get();
+        $lessons = app(LearningPathService::class)->orderedLessons(Course::query()->where('slug', 'python')->firstOrFail())->values();
         $this->actingAs($user);
         foreach ($lessons as $lesson) {
             $this->postJson('/api/lessons/'.$lesson->id.'/complete')->assertOk();
@@ -107,14 +108,14 @@ class PhaseFiveProductTest extends TestCase
 
         app(PythonChallengeSeeder::class)->run();
 
-        $challenge = Challenge::query()->where('title', 'Restore the energy cell')->firstOrFail();
+        $challenge = Challenge::query()->where('title', 'Send the first signal')->firstOrFail();
         $this->assertTrue($challenge->is_published);
         $this->getJson('/api/dashboard')
             ->assertOk()
             ->assertJsonPath('continue_learning.lesson_id', $lessons[0]->id)
             ->assertJsonPath('continue_learning.challenge_id', $challenge->id)
-            ->assertJsonPath('continue_learning.challenge_title', 'Restore the energy cell');
-        $this->assertDatabaseHas('user_course_progress', ['user_id' => $user->id, 'progress_percentage' => 62, 'status' => 'in_progress']);
+            ->assertJsonPath('continue_learning.challenge_title', 'Send the first signal');
+        $this->assertDatabaseHas('user_course_progress', ['user_id' => $user->id, 'progress_percentage' => 75, 'status' => 'in_progress']);
     }
 
     public function test_problem_solver_achievement_unlocks_after_three_completed_challenges(): void
@@ -135,10 +136,10 @@ class PhaseFiveProductTest extends TestCase
     public function test_unpublished_chapter_lessons_do_not_count_toward_course_totals_or_progress(): void
     {
         $user = User::factory()->create();
-        $python = Course::query()->where('slug', 'python-fundamentals')->firstOrFail();
+        $python = Course::query()->where('slug', 'python')->firstOrFail();
         $hiddenChapter = Chapter::factory()->create([
             'course_id' => $python->id,
-            'order_number' => 2,
+            'order_number' => 99,
             'is_published' => false,
         ]);
         $hiddenLesson = Lesson::factory()->create([
@@ -154,9 +155,9 @@ class PhaseFiveProductTest extends TestCase
 
         $this->getJson("/api/courses/{$python->id}")
             ->assertOk()
-            ->assertJsonPath('data.lessons_count', 5)
-            ->assertJsonPath('data.chapters_count', 1);
-        $this->getJson("/api/courses/{$python->id}/chapters")->assertOk()->assertJsonCount(1, 'data');
+            ->assertJsonPath('data.lessons_count', 30)
+            ->assertJsonPath('data.chapters_count', 4);
+        $this->getJson("/api/courses/{$python->id}/chapters")->assertOk()->assertJsonCount(4, 'data');
         $this->getJson("/api/courses/{$unpublishedCourse->id}")
             ->assertOk()
             ->assertJsonPath('data.status', 'coming_soon')
@@ -165,10 +166,10 @@ class PhaseFiveProductTest extends TestCase
             ->assertJsonPath('data.chapters_count', 0);
         $this->getJson("/api/courses/{$unpublishedCourse->id}/chapters")->assertOk()->assertJsonCount(0, 'data');
 
-        $lesson = $python->lessons()->orderBy('lessons.order_number')->firstOrFail();
-        $this->postJson("/api/lessons/{$lesson->id}/complete")->assertOk()->assertJsonPath('course_progress.progress_percentage', 20);
+        $lesson = app(LearningPathService::class)->orderedLessons($python)->first();
+        $this->postJson("/api/lessons/{$lesson->id}/complete")->assertOk()->assertJsonPath('course_progress.progress_percentage', 3);
 
         $user->lessonProgress()->create(['lesson_id' => $hiddenLesson->id, 'status' => 'completed', 'completed_at' => now()]);
-        $this->postJson("/api/lessons/{$lesson->id}/complete")->assertOk()->assertJsonPath('course_progress.progress_percentage', 20);
+        $this->postJson("/api/lessons/{$lesson->id}/complete")->assertOk()->assertJsonPath('course_progress.progress_percentage', 3);
     }
 }

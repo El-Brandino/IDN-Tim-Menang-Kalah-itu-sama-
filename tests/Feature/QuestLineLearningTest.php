@@ -6,6 +6,7 @@ use App\Models\Challenge;
 use App\Models\Course;
 use App\Models\User;
 use App\Services\CompleteChallengeService;
+use App\Services\LearningPathService;
 use Database\Seeders\CourseSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Tests\TestCase;
@@ -89,61 +90,59 @@ class QuestLineLearningTest extends TestCase
     public function test_courses_and_their_published_chapters_and_lessons_are_retrievable(): void
     {
         app(CourseSeeder::class)->run();
-        $python = Course::query()->where('slug', 'python-fundamentals')->firstOrFail();
+        $python = Course::query()->where('slug', 'python')->firstOrFail();
 
         $this->getJson('/api/courses')
             ->assertOk()
-            ->assertJsonCount(3, 'data')
-            ->assertJsonPath('data.0.title', 'Python Fundamentals')
-            ->assertJsonPath('data.0.is_published', true)
-            ->assertJsonPath('data.1.title', 'HTML & CSS Fundamentals')
-            ->assertJsonPath('data.2.title', 'JavaScript Fundamentals');
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', 'Python')
+            ->assertJsonPath('data.0.is_published', true);
 
         $this->getJson("/api/courses/{$python->id}")
             ->assertOk()
-            ->assertJsonPath('data.lessons_count', 5)
+            ->assertJsonPath('data.lessons_count', 30)
             ->assertJsonPath('data.status', 'available')
             ->assertJsonPath('data.lessons_available', true);
 
         $this->getJson("/api/courses/{$python->id}/chapters")
             ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonCount(5, 'data.0.lessons')
-            ->assertJsonPath('data.0.lessons.0.title', 'Variables: Store robot energy');
+            ->assertJsonCount(4, 'data')
+            ->assertJsonCount(10, 'data.0.lessons')
+            ->assertJsonPath('data.0.lessons.0.title', 'What is Python?');
     }
 
     public function test_an_authenticated_user_can_read_a_lesson_and_complete_it_idempotently(): void
     {
         app(CourseSeeder::class)->run();
         $user = User::factory()->create();
-        $lesson = Course::query()->where('slug', 'python-fundamentals')->firstOrFail()->lessons()->firstOrFail();
+        $lesson = Course::query()->where('slug', 'python')->firstOrFail()->lessons()->firstOrFail();
         $this->withHeader('Origin', 'http://localhost:8000')->actingAs($user);
 
         $this->getJson("/api/lessons/{$lesson->id}")
             ->assertOk()
-            ->assertJsonPath('data.learning_objective', 'Create and update named values, then use their values in a program.')
+            ->assertJsonPath('data.learning_objective', 'Explain what a program is and run your first statement.')
             ->assertJsonPath('data.completed', false);
 
         $this->postJson("/api/lessons/{$lesson->id}/complete")
             ->assertOk()
             ->assertJsonPath('lesson.completed', true)
-            ->assertJsonPath('course_progress.progress_percentage', 20);
+            ->assertJsonPath('course_progress.progress_percentage', 3);
         $this->postJson("/api/lessons/{$lesson->id}/complete")
             ->assertOk()
-            ->assertJsonPath('course_progress.progress_percentage', 20);
+            ->assertJsonPath('course_progress.progress_percentage', 3);
 
         $this->getJson("/api/courses/{$lesson->chapter->course_id}/chapters")
             ->assertOk()
             ->assertJsonPath('data.0.lessons.0.completed', true);
         $catalog = $this->getJson('/api/courses')->assertOk()->json('data');
         $pythonProgress = collect($catalog)->firstWhere('id', $lesson->chapter->course_id);
-        $this->assertSame(20, $pythonProgress['progress_percentage']);
+        $this->assertSame(3, $pythonProgress['progress_percentage']);
 
         $this->assertDatabaseCount('user_lesson_progress', 1);
         $this->assertDatabaseHas('user_course_progress', [
             'user_id' => $user->id,
             'course_id' => $lesson->chapter->course_id,
-            'progress_percentage' => 20,
+            'progress_percentage' => 3,
         ]);
     }
 
@@ -151,7 +150,7 @@ class QuestLineLearningTest extends TestCase
     {
         app(CourseSeeder::class)->run();
         $user = User::factory()->create();
-        $lesson = Course::query()->where('slug', 'python-fundamentals')->firstOrFail()->lessons()->firstOrFail();
+        $lesson = Course::query()->where('slug', 'python')->firstOrFail()->lessons()->firstOrFail();
         $this->withHeader('Origin', 'http://localhost:8000')->actingAs($user);
         $this->postJson("/api/lessons/{$lesson->id}/complete")->assertOk();
         $this->postJson('/api/logout')->assertNoContent();
@@ -162,16 +161,16 @@ class QuestLineLearningTest extends TestCase
 
         $this->getJson('/api/progress')
             ->assertOk()
-            ->assertJsonPath('data.0.progress_percentage', 20)
-            ->assertJsonPath('data.0.course.title', 'Python Fundamentals');
+            ->assertJsonPath('data.0.progress_percentage', 3)
+            ->assertJsonPath('data.0.course.title', 'Python');
     }
 
     public function test_locked_lessons_expose_the_learning_objective_but_hide_lesson_content(): void
     {
         app(CourseSeeder::class)->run();
         $user = User::factory()->create();
-        $python = Course::query()->where('slug', 'python-fundamentals')->firstOrFail();
-        $lessons = $python->lessons()->orderBy('lessons.order_number')->get();
+        $python = Course::query()->where('slug', 'python')->firstOrFail();
+        $lessons = app(LearningPathService::class)->orderedLessons($python)->values();
         $this->actingAs($user);
 
         $response = $this->getJson("/api/courses/{$python->id}/chapters")

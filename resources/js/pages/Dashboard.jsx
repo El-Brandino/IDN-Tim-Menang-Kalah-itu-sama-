@@ -118,7 +118,7 @@ export default function Dashboard() {
                                             onError={(event) => {
                                                 event.currentTarget.style.display = 'none';
                                             }}
-                                            src="/images/courses/python.png"
+                                            src={`/images/courses/${current.course_slug ?? 'python'}.png`}
                                         />
                                     </div>
 

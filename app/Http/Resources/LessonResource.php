@@ -34,12 +34,23 @@ class LessonResource extends JsonResource
             'learning_objective' => $this->learning_objective,
             'example_code' => $this->when(! $locked, $this->example_code),
             'expected_output' => $this->when(! $locked, $this->expected_output),
+            'chapter' => $this->when(
+                $this->relationLoaded('chapter'),
+                fn (): array => [
+                    'id' => $this->chapter->id,
+                    'title' => $this->chapter->title,
+                    'order_number' => $this->chapter->order_number,
+                ],
+            ),
             'order_number' => $this->order_number,
+            'sandbox_mode' => ($this->game_config['mode'] ?? null) === 'grid' ? 'grid' : 'output',
             'course' => $this->when(
                 $this->relationLoaded('chapter') && $this->chapter?->relationLoaded('course'),
                 fn (): array => [
                     'id' => $this->chapter->course->id,
                     'title' => $this->chapter->course->title,
+                    'slug' => $this->chapter->course->slug,
+                    'language' => $this->chapter->course->language,
                 ],
             ),
             'completed' => $this->whenLoaded(
