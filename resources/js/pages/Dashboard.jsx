@@ -180,12 +180,12 @@ export default function Dashboard() {
                             )}
                         </Card>
 
-                        <Card className="dashboard-level-card" padding="lg">
+                        <Card className="dashboard-level-card" padding="md">
                             <div className="level-hero">
                                 <ProgressRing
                                     label={`Level ${level?.level ?? user?.level ?? 1} progress`}
-                                    size={104}
-                                    stroke={8}
+                                    size={84}
+                                    stroke={7}
                                     tone="primary"
                                     value={level?.level_progress_percentage ?? 0}
                                 >
@@ -193,17 +193,13 @@ export default function Dashboard() {
                                 </ProgressRing>
 
                                 <div className="level-hero-copy">
+                                    <p className="level-hero-name">{displayUser?.name ?? 'Learner'}</p>
                                     <p className="level-hero-level">Level {level?.level ?? user?.level ?? 1}</p>
                                     <p className="level-hero-xp">
                                         {totalXp} XP · {level?.xp_to_next_level ?? 100} XP to next level
                                     </p>
                                 </div>
                             </div>
-
-                            <p className="dashboard-level-note">
-                                {dashboard?.overall_progress_percentage ?? 0}% average course progress ·{' '}
-                                {dashboard?.completed_challenges ?? 0} challenges completed.
-                            </p>
                         </Card>
                     </div>
 

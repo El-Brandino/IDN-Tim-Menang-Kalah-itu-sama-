@@ -465,7 +465,7 @@
 }
 
 .progress-fill-primary {
-    background: var(--color-primary);
+    background: var(--color-accent);
 }
 
 .progress-fill-success {
@@ -1095,6 +1095,7 @@
     gap: var(--space-4);
     padding: 0;
     color: inherit;
+    background: var(--color-surface-indigo);
     min-height: 100%;
     overflow: hidden;
 }
@@ -1103,7 +1104,7 @@
     position: relative;
     aspect-ratio: 16 / 9;
     overflow: hidden;
-    background: linear-gradient(150deg, #1e2a4a 0%, #2b2350 45%, #101522 100%);
+    background: linear-gradient(150deg, #181d3b 0%, #1a2142 50%, #10142a 100%);
     border-bottom: 1px solid var(--color-border-subtle);
 }
 
@@ -1182,23 +1183,33 @@
     flex-direction: column;
     padding: 0;
     color: inherit;
+    background: var(--color-surface-indigo);
     min-height: 100%;
     overflow: hidden;
+}
+
+.course-progress-card .course-card-banner {
+    aspect-ratio: 16 / 4;
 }
 
 .course-progress-card-body {
     display: grid;
     flex: 1;
-    gap: var(--space-3);
+    gap: var(--space-2);
     align-content: start;
-    padding: var(--space-4) var(--space-4) var(--space-5);
+    padding: var(--space-3);
+}
+
+.course-progress-card .course-card-title {
+    font-size: var(--text-body-lg);
+    line-height: 1.35;
 }
 
 .course-progress-card-meta {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-    margin-top: var(--space-1);
+    gap: var(--space-2);
+    margin-top: 0;
 }
 
 .course-progress-card-value {
@@ -1206,6 +1217,10 @@
     font-size: var(--text-caption);
     font-weight: 600;
     line-height: var(--leading-caption);
+}
+
+.course-progress-card .progress-ring-center {
+    font-size: 10px;
 }
 
 /* --------------------------------------------------------------------------
@@ -1232,7 +1247,7 @@
 
 .progress-ring-fill {
     fill: none;
-    stroke: var(--color-primary);
+    stroke: var(--color-accent);
     stroke-linecap: round;
     transition: stroke-dashoffset var(--transition-fast);
 }
@@ -1512,6 +1527,12 @@
 .lesson-item-marker svg {
     width: 16px;
     height: 16px;
+}
+
+.lesson-item-link .lesson-item-marker:not(.is-locked):not(.is-completed) {
+    border-color: var(--color-accent-border);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
 }
 
 .lesson-item-marker.is-locked {

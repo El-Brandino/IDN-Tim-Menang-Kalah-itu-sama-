@@ -44,11 +44,13 @@ export default function CourseProgressCard({ course, eyebrow = 'COURSE', progres
                 <div className="course-progress-card-meta">
                     <ProgressRing
                         label={`${course?.title ?? 'Course'} progress: ${percentage}%`}
-                        size={40}
-                        stroke={5}
+                        size={34}
+                        stroke={4}
                         tone={completed ? 'success' : 'primary'}
                         value={percentage}
-                    />
+                    >
+                        {Math.round(percentage)}
+                    </ProgressRing>
                     <span className="course-progress-card-value">{percentage}% Complete</span>
                 </div>
             </div>
