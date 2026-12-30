@@ -11,8 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('lessons', function (Blueprint $table): void {
-            $table->text('hint')->nullable()->after('content');
+        Schema::table('lessons', function (Blueprint $table) {
+            //
         });
     }
 
@@ -21,8 +21,8 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('lessons', function (Blueprint $table): void {
-            $table->dropColumn('hint');
+        Schema::table('lessons', function (Blueprint $table) {
+            //
         });
     }
 };

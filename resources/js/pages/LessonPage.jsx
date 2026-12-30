@@ -493,11 +493,18 @@ export default function LessonPage() {
                     <section className="lesson-hint">
                         <p className="type-mono-label">Hint</p>
                         {isGrid ? (
-                            <p className="lesson-block-text">{lesson.hint}</p>
-                        ) : lesson.hint ? (
-                            <p className="lesson-block-text">{lesson.hint}</p>
+                            <p className="lesson-block-text">
+                                Guide the tank to the flag without bumping into a wall.
+                            </p>
+                        ) : lesson.expected_output ? (
+                            <>
+                                <p className="lesson-block-text">Your program must print:</p>
+                                <pre className="lesson-block-code">
+                                    <code>{lesson.expected_output}</code>
+                                </pre>
+                            </>
                         ) : (
-                            <p className="lesson-block-text">Use the concept from the lesson to build your own solution.</p>
+                            <p className="lesson-block-text">Run the example, then adjust it until it works.</p>
                         )}
                     </section>
 
