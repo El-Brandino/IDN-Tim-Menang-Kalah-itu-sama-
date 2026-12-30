@@ -23,6 +23,7 @@ class CompleteLessonRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'stdout' => ['nullable', 'string', 'max:10000'],
         ];
     }
 }

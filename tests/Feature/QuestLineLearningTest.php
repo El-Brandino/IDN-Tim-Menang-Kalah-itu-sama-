@@ -184,7 +184,7 @@ class QuestLineLearningTest extends TestCase
         $this->assertArrayNotHasKey('expected_output', $lockedLesson);
     }
 
-    public function test_challenge_progress_records_attempts_and_awards_xp_only_once(): void
+    public function test_challenge_progress_records_attempts_and_never_grants_xp(): void
     {
         $user = User::factory()->create();
         $challenge = Challenge::factory()->create(['xp_reward' => 75]);
@@ -193,7 +193,7 @@ class QuestLineLearningTest extends TestCase
         $service->complete($user, $challenge, 80);
         $progress = $service->complete($user, $challenge, 100);
 
-        $this->assertSame(75, $user->fresh()->xp);
+        $this->assertSame(0, $user->fresh()->xp);
         $this->assertSame('completed', $progress->status);
         $this->assertSame(2, $progress->attempts);
         $this->assertSame(100, $progress->best_score);

@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import ChallengeCard from '../components/ChallengeCard.jsx';
 import Icon from '../components/Icon.jsx';
+import WorldView from '../components/WorldView.jsx';
 import Badge from '../components/ui/Badge.jsx';
 import Button, { ButtonLink } from '../components/ui/Button.jsx';
 import ErrorState from '../components/ui/ErrorState.jsx';
@@ -75,6 +76,55 @@ function runOnServer(lessonId, sourceCode) {
 }
 
 /**
+ * Run a grid lesson in the browser. The server wraps the learner's code in the
+ * world harness, the browser executes it, and the raw stdout goes back so the
+ * server reads the trace and decides whether the goal was reached.
+ *
+ * @param {Record<string, any>} lesson
+ * @param {string} sourceCode
+ * @param {{ indexUrl: string, timeoutMs: number, maxOutputChars: number }} options
+ * @param {string | null} completionToken
+ * @returns {Promise<Record<string, any>>}
+ */
+async function runGridLessonInBrowser(lesson, sourceCode, options, completionToken) {
+    const prepared = await apiRequest(`/api/lessons/${lesson.id}/prepare`, {
+        method: 'POST',
+        body: { source_code: sourceCode },
+    });
+    const run = await runPython(prepared.source, options);
+    const { stdout, stderr } = run;
+
+    if (run.status !== 'accepted') {
+        return {
+            success: false,
+            execution_status: run.status,
+            reason: LOCAL_FAILURE_REASONS[run.status] ?? 'The goal was not reached.',
+            stdout,
+            stderr,
+        };
+    }
+
+    const completion = await apiRequest(`/api/lessons/${lesson.id}/complete`, {
+        method: 'POST',
+        body: { completion_token: completionToken, stdout },
+    });
+    const accepted = completion.success === true;
+
+    return {
+        success: accepted,
+        execution_status: accepted ? 'accepted' : 'wrong_answer',
+        reason: completion.reason ?? null,
+        trace: completion.trace ?? null,
+        stdout: completion.stdout ?? null,
+        stderr,
+        lesson_completed: completion.lesson_completed === true,
+        xp_earned: completion.xp_earned ?? 0,
+        next_lesson_id: completion.lesson?.next_lesson_id ?? null,
+        next_lesson_unlocked: completion.lesson?.next_lesson_unlocked === true,
+    };
+}
+
+/**
  * Run an output lesson in the browser, then record the outcome with the server.
  *
  * The browser decides whether the goal was reached; the server only stores the
@@ -88,6 +138,10 @@ function runOnServer(lessonId, sourceCode) {
  * @returns {Promise<Record<string, any>>}
  */
 async function runLessonInBrowser(lesson, sourceCode, options, completionToken) {
+    if (lesson.sandbox_mode === 'grid') {
+        return runGridLessonInBrowser(lesson, sourceCode, options, completionToken);
+    }
+
     const run = await runPython(sourceCode, options);
     const { stdout, stderr } = run;
 
@@ -117,36 +171,21 @@ async function runLessonInBrowser(lesson, sourceCode, options, completionToken) 
         };
     }
 
-    try {
-        const completion = await apiRequest(`/api/lessons/${lesson.id}/complete`, {
-            method: 'POST',
-            body: { completion_token: completionToken },
-        });
+    const completion = await apiRequest(`/api/lessons/${lesson.id}/complete`, {
+        method: 'POST',
+        body: { completion_token: completionToken, stdout },
+    });
 
-        return {
-            success: true,
-            execution_status: 'accepted',
-            lesson_completed: completion.lesson.completed === true,
-            xp_earned: completion.xp_earned ?? 0,
-            next_lesson_id: completion.lesson.next_lesson_id ?? null,
-            next_lesson_unlocked: completion.lesson.next_lesson_unlocked === true,
-            stdout,
-            stderr,
-        };
-    } catch (completionError) {
-        if (completionError?.code !== 'challenge_required') {
-            throw completionError;
-        }
-
-        return {
-            success: true,
-            execution_status: 'accepted',
-            lesson_completed: false,
-            xp_earned: 0,
-            stdout,
-            stderr,
-        };
-    }
+    return {
+        success: true,
+        execution_status: 'accepted',
+        lesson_completed: completion.lesson.completed === true,
+        xp_earned: completion.xp_earned ?? 0,
+        next_lesson_id: completion.lesson.next_lesson_id ?? null,
+        next_lesson_unlocked: completion.lesson.next_lesson_unlocked === true,
+        stdout,
+        stderr,
+    };
 }
 
 export default function LessonPage() {
@@ -195,7 +234,7 @@ export default function LessonPage() {
                 ]);
 
                 const browserPython = pyodideConfig();
-                if (browserPython.enabled && data.sandbox_mode === 'output') {
+                if (browserPython.enabled && (data.sandbox_mode === 'output' || data.sandbox_mode === 'grid')) {
                     preloadPyodide(browserPython);
                 }
             })
@@ -251,7 +290,8 @@ export default function LessonPage() {
         }
 
         const browserPython = pyodideConfig();
-        const runsInBrowser = browserPython.enabled && lesson.sandbox_mode === 'output';
+        const runsInBrowser =
+            browserPython.enabled && (lesson.sandbox_mode === 'output' || lesson.sandbox_mode === 'grid');
 
         setIsRunning(true);
         setLines((previous) => [
@@ -313,7 +353,7 @@ export default function LessonPage() {
                     kind: 'ok',
                     text: response.lesson_completed
                         ? `Goal reached. Lesson completed.${response.xp_earned > 0 ? ` +${response.xp_earned} XP earned.` : ''}`
-                        : 'Goal reached. Finish the coding quest to complete this lesson.',
+                        : 'Goal reached.',
                 });
             } else {
                 next.push({ kind: 'fail', text: response.reason ?? 'The goal was not reached.' });
@@ -493,20 +533,8 @@ export default function LessonPage() {
 
                 <section aria-label="Gameplay" className="lesson-stage">
                     {isGrid ? (
-                        <div className="lesson-stage-placeholder">
-                            <Icon name="code" />
-                            <p>Gameplay view arrives with the world art. Your code still runs and the goal is checked.</p>
-                        </div>
-                    ) : result?.stdout ? (
-                        <pre className="lesson-stage-output">
-                            <code>{result.stdout}</code>
-                        </pre>
-                    ) : (
-                        <div className="lesson-stage-placeholder">
-                            <Icon name="code" />
-                            <p>Run your code to see the output here.</p>
-                        </div>
-                    )}
+                        <WorldView trace={result?.trace ?? null} world={lesson.world ?? {}} />
+                    ) : null}
                 </section>
 
                 <section aria-label="Code editor" className="lesson-editor card">

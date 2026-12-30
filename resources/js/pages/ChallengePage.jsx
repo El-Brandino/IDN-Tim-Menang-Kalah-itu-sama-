@@ -242,8 +242,8 @@ export default function ChallengePage() {
             <PageHeader
                 actions={
                     <div className="challenge-header-meta">
-                        <Badge icon={<Icon name="bolt" />} variant="primary">
-                            +{challenge.xp_reward} XP
+                        <Badge icon={<Icon name="trophy" />} variant="primary">
+                            Achievement
                         </Badge>
                         <StatusIndicator pulse={statusInfo.pulse} tone={statusInfo.tone}>
                             {statusInfo.label}
@@ -443,9 +443,7 @@ export default function ChallengePage() {
                                 <p className="console-success-message">
                                     <Icon name="check" />{' '}
                                     {result.challenge_completed
-                                        ? result.xp_earned > 0
-                                            ? `Quest complete. +${result.xp_earned} XP earned.`
-                                            : 'Quest complete. Progress saved.'
+                                        ? 'Quest complete. Progress saved.'
                                         : 'All tests passed for this run.'}
                                 </p>
                             )}
@@ -461,11 +459,7 @@ export default function ChallengePage() {
                             <span className="eyebrow-dot" />
                             Quest completed
                         </p>
-                        <h2 className="type-h2">
-                            {result?.challenge_completed && result.xp_earned > 0
-                                ? `Quest completed · +${result.xp_earned} XP`
-                                : 'Quest completed'}
-                        </h2>
+                        <h2 className="type-h2">Quest completed</h2>
                         {challenge.lesson.learning_objective && (
                             <p>
                                 <strong>Concept used:</strong> {challenge.lesson.learning_objective}

@@ -16,14 +16,14 @@ export default function ChallengeCard({ challenge, index = 0, total = 1 }) {
                     <div className="challenge-card-meta">
                         {total > 1 && <span className="type-mono-label">Quest {index + 1} of {total}</span>}
                         <Badge variant={completed ? 'success' : 'primary'}>
-                            {completed ? 'Completed' : 'Required quest'}
+                            {completed ? 'Completed' : 'Quest'}
                         </Badge>
                     </div>
                     <h3 className="challenge-card-title">{challenge.title}</h3>
                     <p className="challenge-card-note">
                         {completed
                             ? 'Quest completed. Replay it any time to practice.'
-                            : 'Solve this coding quest to complete the lesson.'}
+                            : 'Solve this coding quest to earn its achievement.'}
                     </p>
                 </div>
             </div>

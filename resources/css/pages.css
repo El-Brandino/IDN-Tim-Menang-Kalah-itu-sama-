@@ -1484,6 +1484,104 @@
     line-height: var(--leading-body);
 }
 
+.lesson-world {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    max-width: 560px;
+}
+
+.world-board {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--world-cols), 1fr);
+    grid-template-rows: repeat(var(--world-rows), 1fr);
+    width: 100%;
+    aspect-ratio: var(--world-aspect);
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-indigo-deep);
+    box-shadow: 0 18px 40px rgb(8 11 18 / 45%);
+}
+
+.world-cell {
+    border-right: 1px solid rgb(39 52 73 / 55%);
+    border-bottom: 1px solid rgb(39 52 73 / 55%);
+    background: var(--color-surface-indigo-mid);
+}
+
+.world-cell.is-wall {
+    background:
+        linear-gradient(135deg, rgb(241 243 255 / 7%) 25%, transparent 25%) -6px 0 / 12px 12px,
+        var(--color-surface-indigo-deep);
+    box-shadow: inset 0 0 0 1px rgb(169 155 255 / 22%);
+}
+
+.world-cell.is-goal {
+    background: radial-gradient(circle at center, rgb(255 200 87 / 26%) 0 34%, transparent 36%);
+    box-shadow: inset 0 0 0 2px rgb(255 200 87 / 65%);
+}
+
+.world-character {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    transition:
+        left 140ms ease,
+        top 140ms ease;
+    will-change: left, top;
+}
+
+.world-character-body {
+    position: relative;
+    display: block;
+    width: 64%;
+    aspect-ratio: 1;
+    border: 2px solid var(--color-primary);
+    border-radius: 30% 30% 36% 36%;
+    background: linear-gradient(160deg, var(--color-surface-indigo-light), var(--color-surface-indigo));
+    box-shadow: 0 6px 14px rgb(8 11 18 / 55%);
+    transform: rotate(var(--world-facing));
+    transition: transform 140ms ease;
+}
+
+.world-character-body::after {
+    position: absolute;
+    top: 22%;
+    left: 50%;
+    width: 26%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--color-primary);
+    content: '';
+    transform: translateX(-50%);
+}
+
+.world-character.is-bumping .world-character-body {
+    animation: world-bump 320ms ease;
+}
+
+.world-character.is-at-goal .world-character-body {
+    border-color: var(--color-success);
+    box-shadow: 0 0 0 4px rgb(74 222 128 / 25%);
+}
+
+@keyframes world-bump {
+    0%,
+    100% {
+        translate: 0 0;
+    }
+
+    35% {
+        translate: 4px -2px;
+    }
+
+    70% {
+        translate: -3px 1px;
+    }
+}
+
 .lesson-editor {
     grid-area: editor;
     display: flex;

@@ -153,7 +153,7 @@ describe('LessonPage browser Python', () => {
         expect(await screen.findByText('Goal reached')).toBeInTheDocument();
         expect(mockedApiRequest).toHaveBeenCalledWith('/api/lessons/5/complete', {
             method: 'POST',
-            body: { completion_token: 'signed-token' },
+            body: { completion_token: 'signed-token', stdout: 'hello\n' },
         });
         expect(mockedApiRequest).not.toHaveBeenCalledWith(
             '/api/lessons/5/run',

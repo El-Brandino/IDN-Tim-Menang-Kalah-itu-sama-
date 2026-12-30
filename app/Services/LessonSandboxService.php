@@ -27,6 +27,46 @@ class LessonSandboxService
     }
 
     /**
+     * Wrap learner code for a grid lesson that will run in the browser. The
+     * caller owns the nonce so the same value can later read the trace back
+     * out of the stdout the browser posts to /complete.
+     *
+     * @param  array<string, mixed>  $config
+     */
+    public function prepareForBrowser(string $sourceCode, array $config, string $nonce): string
+    {
+        return $this->wrap($sourceCode, $config, $nonce);
+    }
+
+    /**
+     * Read a browser run's trace out of the stdout the harness wrote. The goal
+     * decision belongs to GridTraceValidator, which replays the steps against
+     * the world instead of trusting the payload's own verdict.
+     *
+     * @return array{trace: array<int, mixed>, stdout: ?string}|null
+     */
+    public function gridOutcome(string $stdout, string $nonce): ?array
+    {
+        $userOutput = null;
+        $payload = $this->traceFrom($stdout, $nonce, $userOutput);
+
+        if ($payload === null) {
+            return null;
+        }
+
+        return [
+            'trace' => is_array($payload['trace'] ?? null) ? $payload['trace'] : [],
+            'stdout' => $userOutput,
+        ];
+    }
+
+    /** Compare a claimed output against the lesson's expected output the same way a server run does. */
+    public function outputMatches(string $claimed, string $expected): bool
+    {
+        return $this->normalize($claimed) === $this->normalize($expected);
+    }
+
+    /**
      * World 1 mode: the program runs as written and its output is compared
      * against the lesson's expected output.
      *

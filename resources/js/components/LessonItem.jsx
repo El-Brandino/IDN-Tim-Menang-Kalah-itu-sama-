@@ -11,7 +11,7 @@ function challengeSummary(challenges) {
     const completed = challenges.filter((challenge) => challenge.completed).length;
 
     if (challenges.length === 1) {
-        return completed === 1 ? 'Coding quest completed' : '1 required coding quest';
+        return completed === 1 ? 'Coding quest completed' : '1 coding quest';
     }
 
     return `${completed}/${challenges.length} coding quests completed`;

@@ -44,6 +44,10 @@ class LessonResource extends JsonResource
             ),
             'order_number' => $this->order_number,
             'sandbox_mode' => ($this->game_config['mode'] ?? null) === 'grid' ? 'grid' : 'output',
+            'world' => $this->when(
+                ($this->game_config['mode'] ?? null) === 'grid' && ! $locked,
+                fn (): ?array => $this->game_config,
+            ),
             'course' => $this->when(
                 $this->relationLoaded('chapter') && $this->chapter?->relationLoaded('course'),
                 fn (): array => [

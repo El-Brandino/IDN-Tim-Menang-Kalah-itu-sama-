@@ -97,19 +97,15 @@ class LessonCompletionSecurityTest extends TestCase
         $lessonId = $this->lessonIds()[0];
         $this->actingAs($user);
 
-        $token = $this->getJson("/api/lessons/{$lessonId}")
-            ->assertOk()
-            ->json('completion_token');
-
-        $this->postJson("/api/lessons/{$lessonId}/complete", ['completion_token' => $token])
+        $this->completeLesson($lessonId)
             ->assertOk()
             ->assertJsonPath('xp_earned', 10);
 
-        $this->postJson("/api/lessons/{$lessonId}/complete", ['completion_token' => $token])
+        $this->completeLesson($lessonId)
             ->assertOk()
             ->assertJsonPath('xp_earned', 0);
 
-        $this->postJson("/api/lessons/{$lessonId}/complete", ['completion_token' => $token])
+        $this->completeLesson($lessonId)
             ->assertStatus(429)
             ->assertJsonPath('error_code', 'too_many_attempts');
     }

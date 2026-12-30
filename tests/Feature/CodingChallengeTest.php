@@ -75,7 +75,7 @@ class CodingChallengeTest extends TestCase
             ->assertDontSee('input_data');
     }
 
-    public function test_run_validates_source_code_and_saves_successful_progress_and_xp_once(): void
+    public function test_run_validates_source_code_and_saves_successful_progress_once(): void
     {
         $challenge = $this->seedFirstChallenge();
         $user = User::factory()->create();
@@ -101,15 +101,14 @@ class CodingChallengeTest extends TestCase
             ->assertJsonPath('execution_status', 'accepted')
             ->assertJsonPath('passed_tests', 1)
             ->assertJsonPath('challenge_completed', true)
-            ->assertJsonPath('xp_earned', 20)
+            ->assertJsonPath('xp_earned', 0)
             ->assertJsonPath('output', 'Python online')
             ->assertJsonPath('attempts', 1)
             ->assertJsonPath('best_score', 100)
-            ->assertJsonPath('course_progress', 5)
+            ->assertJsonPath('course_progress', 2)
             ->assertJsonPath('course.id', $challenge->lesson->chapter->course_id)
             ->assertJsonPath('course.title', 'Python')
-            ->assertJsonPath('next_lesson.id', $nextLesson->id)
-            ->assertJsonPath('next_lesson.title', 'Hello, World!');
+            ->assertJsonPath('next_lesson', null);
 
         $this->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => "energy = 75\nprint(energy)"])
             ->assertOk()
@@ -117,7 +116,7 @@ class CodingChallengeTest extends TestCase
             ->assertJsonPath('attempts', 2)
             ->assertJsonPath('best_score', 100);
 
-        $this->assertSame(20, $user->fresh()->xp);
+        $this->assertSame(0, $user->fresh()->xp);
         $this->assertDatabaseHas('user_challenge_progress', [
             'user_id' => $user->id,
             'challenge_id' => $challenge->id,
@@ -125,7 +124,7 @@ class CodingChallengeTest extends TestCase
             'attempts' => 2,
             'best_score' => 100,
         ]);
-        $this->assertDatabaseHas('user_lesson_progress', [
+        $this->assertDatabaseMissing('user_lesson_progress', [
             'user_id' => $user->id,
             'lesson_id' => $challenge->lesson_id,
             'status' => 'completed',
@@ -137,6 +136,17 @@ class CodingChallengeTest extends TestCase
             'passed_tests' => 1,
             'total_tests' => 1,
             'execution_time' => 10,
+        ]);
+
+        $this->completeLesson($challenge->lesson_id)
+            ->assertOk()
+            ->assertJsonPath('xp_earned', 10);
+        $this->assertSame(10, $user->fresh()->xp);
+        $this->getJson("/api/lessons/{$nextLesson->id}")->assertOk()->assertJsonPath('data.locked', false);
+        $this->assertDatabaseHas('user_lesson_progress', [
+            'user_id' => $user->id,
+            'lesson_id' => $challenge->lesson_id,
+            'status' => 'completed',
         ]);
         $this->assertDatabaseHas('user_course_progress', [
             'user_id' => $user->id,
@@ -322,6 +332,7 @@ class CodingChallengeTest extends TestCase
             ->assertJsonPath('execution_status', 'accepted');
 
         $phase = 'hidden';
+        $this->completeLesson($firstChallenge->lesson_id)->assertOk();
         $this->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => "print('Hello, World!')"])
             ->assertOk()
             ->assertJsonPath('execution_status', 'wrong_answer')
@@ -475,7 +486,7 @@ class CodingChallengeTest extends TestCase
             ->assertJsonPath('error_code', 'runner_poll_timeout');
     }
 
-    public function test_lesson_with_published_challenge_requires_quest_completion_and_auto_completes_lesson(): void
+    public function test_lesson_completes_without_its_quest_and_the_quest_still_saves_progress(): void
     {
         $challenge = $this->seedFirstChallenge();
         $lesson = $challenge->lesson;
@@ -495,27 +506,27 @@ class CodingChallengeTest extends TestCase
         $this->actingAs($user);
 
         $this->completeLesson($lesson->id)
-            ->assertUnprocessable()
-            ->assertJsonPath('error_code', 'challenge_required');
-        $this->getJson("/api/lessons/{$nextLesson->id}")->assertForbidden()->assertJsonPath('error_code', 'lesson_locked');
-        $this->assertSame(0, $user->fresh()->xp);
-        $this->assertDatabaseMissing('user_lesson_progress', ['user_id' => $user->id, 'lesson_id' => $lesson->id, 'status' => 'completed']);
+            ->assertOk()
+            ->assertJsonPath('xp_earned', 10);
+        $this->getJson("/api/lessons/{$nextLesson->id}")->assertOk()->assertJsonPath('data.locked', false);
+        $this->assertSame(10, $user->fresh()->xp);
+        $this->assertDatabaseHas('user_lesson_progress', ['user_id' => $user->id, 'lesson_id' => $lesson->id, 'status' => 'completed']);
 
         $this->postJson("/api/challenges/{$challenge->id}/run", ['source_code' => "print('Python online')"])
             ->assertOk()
             ->assertJsonPath('execution_status', 'accepted')
             ->assertJsonPath('challenge_completed', true)
-            ->assertJsonPath('xp_earned', 20)
+            ->assertJsonPath('xp_earned', 0)
             ->assertJsonPath('next_lesson.id', $nextLesson->id);
 
-        $this->assertSame(20, $user->fresh()->xp);
+        $this->assertSame(10, $user->fresh()->xp);
         $this->assertDatabaseHas('user_lesson_progress', ['user_id' => $user->id, 'lesson_id' => $lesson->id, 'status' => 'completed']);
         $this->assertDatabaseHas('user_course_progress', ['user_id' => $user->id, 'progress_percentage' => 5]);
         $this->getJson("/api/lessons/{$nextLesson->id}")->assertOk()->assertJsonPath('data.locked', false);
         $this->completeLesson($lesson->id)
             ->assertOk()
             ->assertJsonPath('xp_earned', 0);
-        $this->assertSame(20, $user->fresh()->xp);
+        $this->assertSame(10, $user->fresh()->xp);
     }
 
     public function test_runner_maps_challenge_language_to_the_configured_judge0_language_id(): void
