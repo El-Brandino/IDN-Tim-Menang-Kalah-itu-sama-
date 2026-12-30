@@ -494,17 +494,27 @@ export default function LessonPage() {
                         <p className="type-mono-label">Hint</p>
                         {isGrid ? (
                             <p className="lesson-block-text">
-                                Guide the tank to the flag without bumping into a wall.
+                                {lesson.hint
+                                    ?? 'Guide the tank to the flag without bumping into a wall.'}
                             </p>
-                        ) : lesson.expected_output ? (
-                            <>
-                                <p className="lesson-block-text">Your program must print:</p>
-                                <pre className="lesson-block-code">
-                                    <code>{lesson.expected_output}</code>
-                                </pre>
-                            </>
                         ) : (
-                            <p className="lesson-block-text">Run the example, then adjust it until it works.</p>
+                            <>
+                                {lesson.hint && (
+                                    <p className="lesson-block-text">{lesson.hint}</p>
+                                )}
+                                {lesson.expected_output ? (
+                                    <>
+                                        <p className="lesson-block-text">Your program must print:</p>
+                                        <pre className="lesson-block-code">
+                                            <code>{lesson.expected_output}</code>
+                                        </pre>
+                                    </>
+                                ) : (
+                                    <p className="lesson-block-text">
+                                        Run the example, then adjust it until it works.
+                                    </p>
+                                )}
+                            </>
                         )}
                     </section>
 
