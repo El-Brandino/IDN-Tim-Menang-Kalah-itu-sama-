@@ -32,7 +32,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/submissions', [SubmissionController::class, 'index'])->name('api.submissions.index');
     Route::get('/submissions/{submission}', [SubmissionController::class, 'show'])->whereNumber('submission')->name('api.submissions.show');
     Route::get('/lessons/{lesson}', [LessonController::class, 'show'])->whereNumber('lesson')->name('api.lessons.show');
-    Route::post('/lessons/{lesson}/complete', [LessonController::class, 'complete'])->whereNumber('lesson')->name('api.lessons.complete');
+    Route::post('/lessons/{lesson}/complete', [LessonController::class, 'complete'])->whereNumber('lesson')->middleware('throttle:lesson-completions')->name('api.lessons.complete');
     Route::post('/lessons/{lesson}/run', [LessonController::class, 'run'])->whereNumber('lesson')->middleware('throttle:5,1')->name('api.lessons.run');
     Route::get('/challenges/{challenge}', [ChallengeController::class, 'show'])->whereNumber('challenge')->middleware('throttle:10,1')->name('api.challenges.show');
     Route::post('/challenges/{challenge}/run', [ChallengeController::class, 'run'])->whereNumber('challenge')->middleware('throttle:5,1')->name('api.challenges.run');

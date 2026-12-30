@@ -23,7 +23,7 @@ describe('useDocumentTitle', () => {
 
         renderHook(() => useDocumentTitle());
 
-        expect(document.title).toBe('QuestLine — Learn by solving');
+        expect(document.title).toBe('QuestLine');
     });
 
     it('sets and updates the document title', () => {

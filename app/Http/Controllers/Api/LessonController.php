@@ -13,6 +13,7 @@ use App\Services\ChallengeRequiredException;
 use App\Services\CompleteLessonService;
 use App\Services\Judge0HealthCheckService;
 use App\Services\LearningPathService;
+use App\Services\LessonCompletionAttestation;
 use App\Services\LessonSandboxService;
 use App\Services\RunnerException;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,7 +23,7 @@ use Illuminate\Http\Request;
 
 class LessonController extends Controller
 {
-    public function show(Request $request, int $lesson, LearningPathService $learningPath): LessonResource|JsonResponse
+    public function show(Request $request, int $lesson, LearningPathService $learningPath, LessonCompletionAttestation $attestation): LessonResource|JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -45,7 +46,9 @@ class LessonController extends Controller
         $learningPath->recordLastLesson($user, $lesson);
         $this->attachNavigation($lesson, $learningPath);
 
-        return new LessonResource($lesson);
+        return (new LessonResource($lesson))->additional([
+            'completion_token' => $attestation->issue($user, $lesson),
+        ]);
     }
 
     public function complete(
@@ -53,12 +56,27 @@ class LessonController extends Controller
         int $lesson,
         CompleteLessonService $completion,
         LearningPathService $learningPath,
+        LessonCompletionAttestation $attestation,
     ): JsonResponse {
         $lesson = $this->publishedLesson($lesson);
         /** @var User $user */
         $user = $request->user();
         if (! $learningPath->isLessonUnlocked($user, $lesson)) {
             return response()->json(['message' => 'Complete the previous lesson to unlock this one.', 'error_code' => 'lesson_locked'], 403);
+        }
+
+        if (! $attestation->validate($user, $lesson, $request->input('completion_token'))) {
+            return response()->json([
+                'message' => 'Reload the lesson and run your code again.',
+                'error_code' => 'completion_token_invalid',
+            ], 403);
+        }
+
+        if ($this->requiresVerifiedRun()) {
+            return response()->json([
+                'message' => 'Run your code in the sandbox to complete this lesson.',
+                'error_code' => 'verified_run_required',
+            ], 403);
         }
 
         try {
@@ -158,6 +176,16 @@ class LessonController extends Controller
             'next_lesson_id' => $lessonCompleted ? $lesson->getAttribute('next_lesson_id') : null,
             'next_lesson_unlocked' => (bool) $lesson->getAttribute('next_lesson_unlocked'),
         ]);
+    }
+
+    /**
+     * While the browser verifies lesson output, completions carry only a signed
+     * attestation. Once a server runner is configured the browser claim stops
+     * being trusted and POST /run becomes the only way to complete a lesson.
+     */
+    private function requiresVerifiedRun(): bool
+    {
+        return (bool) config('lesson_completion.require_verified_run');
     }
 
     private function runnerUnavailable(string $code, string $message, bool $retryable = true): JsonResponse

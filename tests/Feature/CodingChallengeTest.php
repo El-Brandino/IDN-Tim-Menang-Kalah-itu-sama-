@@ -494,7 +494,7 @@ class CodingChallengeTest extends TestCase
         });
         $this->actingAs($user);
 
-        $this->postJson("/api/lessons/{$lesson->id}/complete")
+        $this->completeLesson($lesson->id)
             ->assertUnprocessable()
             ->assertJsonPath('error_code', 'challenge_required');
         $this->getJson("/api/lessons/{$nextLesson->id}")->assertForbidden()->assertJsonPath('error_code', 'lesson_locked');
@@ -512,7 +512,7 @@ class CodingChallengeTest extends TestCase
         $this->assertDatabaseHas('user_lesson_progress', ['user_id' => $user->id, 'lesson_id' => $lesson->id, 'status' => 'completed']);
         $this->assertDatabaseHas('user_course_progress', ['user_id' => $user->id, 'progress_percentage' => 5]);
         $this->getJson("/api/lessons/{$nextLesson->id}")->assertOk()->assertJsonPath('data.locked', false);
-        $this->postJson("/api/lessons/{$lesson->id}/complete")
+        $this->completeLesson($lesson->id)
             ->assertOk()
             ->assertJsonPath('xp_earned', 0);
         $this->assertSame(20, $user->fresh()->xp);

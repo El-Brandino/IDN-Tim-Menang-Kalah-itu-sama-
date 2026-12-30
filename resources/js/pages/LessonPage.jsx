@@ -11,6 +11,7 @@ import { apiRequest } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { executionStatusLabel, isRunnerErrorCode } from '../constants/execution.js';
 import useDocumentTitle from '../hooks/useDocumentTitle.js';
+import { isPyodideReady, normalizeOutput, preloadPyodide, pyodideConfig, runPython } from '../pyodideRunner.js';
 
 const CodeEditor = lazy(() => import('../components/CodeEditor.jsx'));
 
@@ -32,8 +33,120 @@ function levelLabel(orderNumber) {
     return `Level ${String(orderNumber ?? 1).padStart(2, '0')}`;
 }
 
-function firstLines(text, maxLines = 6) {
-    return String(text).split('\n').slice(0, maxLines).join('\n');
+/**
+ * Trim a long console error to what fits on one entry, keeping the exception
+ * line at the end of a traceback instead of cutting it off.
+ *
+ * @param {string} text
+ * @param {number} maxLines
+ * @returns {string}
+ */
+function consoleErrorText(text, maxLines = 6) {
+    const lines = String(text).split('\n').filter((line) => line.trim() !== '');
+
+    if (lines.length <= maxLines) {
+        return lines.join('\n');
+    }
+
+    const head = lines.slice(0, 2);
+    const tail = lines.slice(-(maxLines - head.length - 1));
+
+    return [...head, '…', ...tail].join('\n');
+}
+
+const LOCAL_FAILURE_REASONS = Object.freeze({
+    time_limit: 'Your code exceeded the execution time limit.',
+    memory_limit: 'Your code exceeded the memory limit.',
+    output_limit: 'Your output exceeded the allowed size.',
+    compile_error: 'Your code could not be compiled.',
+    runtime_error: 'Your code stopped with a runtime error.',
+});
+
+/**
+ * @param {string} lessonId
+ * @param {string} sourceCode
+ * @returns {Promise<Record<string, any>>}
+ */
+function runOnServer(lessonId, sourceCode) {
+    return apiRequest(`/api/lessons/${lessonId}/run`, {
+        method: 'POST',
+        body: { source_code: sourceCode },
+    });
+}
+
+/**
+ * Run an output lesson in the browser, then record the outcome with the server.
+ *
+ * The browser decides whether the goal was reached; the server only stores the
+ * result. Quests keep their hidden tests on the server, so they never come
+ * through here.
+ *
+ * @param {Record<string, any>} lesson
+ * @param {string} sourceCode
+ * @param {{ indexUrl: string, timeoutMs: number, maxOutputChars: number }} options
+ * @param {string | null} completionToken
+ * @returns {Promise<Record<string, any>>}
+ */
+async function runLessonInBrowser(lesson, sourceCode, options, completionToken) {
+    const run = await runPython(sourceCode, options);
+    const { stdout, stderr } = run;
+
+    if (run.status !== 'accepted') {
+        return {
+            success: false,
+            execution_status: run.status,
+            reason: LOCAL_FAILURE_REASONS[run.status] ?? 'The output did not match the expected result.',
+            stdout,
+            stderr,
+        };
+    }
+
+    const expected = lesson.expected_output;
+    const reached =
+        expected === null ||
+        expected === undefined ||
+        normalizeOutput(stdout) === normalizeOutput(expected);
+
+    if (!reached) {
+        return {
+            success: false,
+            execution_status: 'wrong_answer',
+            reason: 'Your output did not match the expected result.',
+            stdout,
+            stderr,
+        };
+    }
+
+    try {
+        const completion = await apiRequest(`/api/lessons/${lesson.id}/complete`, {
+            method: 'POST',
+            body: { completion_token: completionToken },
+        });
+
+        return {
+            success: true,
+            execution_status: 'accepted',
+            lesson_completed: completion.lesson.completed === true,
+            xp_earned: completion.xp_earned ?? 0,
+            next_lesson_id: completion.lesson.next_lesson_id ?? null,
+            next_lesson_unlocked: completion.lesson.next_lesson_unlocked === true,
+            stdout,
+            stderr,
+        };
+    } catch (completionError) {
+        if (completionError?.code !== 'challenge_required') {
+            throw completionError;
+        }
+
+        return {
+            success: true,
+            execution_status: 'accepted',
+            lesson_completed: false,
+            xp_earned: 0,
+            stdout,
+            stderr,
+        };
+    }
 }
 
 export default function LessonPage() {
@@ -50,6 +163,7 @@ export default function LessonPage() {
     const [lines, setLines] = useState([]);
     const [xpEarned, setXpEarned] = useState(null);
     const [materialOpen, setMaterialOpen] = useState(false);
+    const [completionToken, setCompletionToken] = useState(null);
 
     useDocumentTitle(lesson?.title ?? 'Lesson');
 
@@ -63,6 +177,7 @@ export default function LessonPage() {
         setXpEarned(null);
         setMaterialOpen(false);
         setLines([]);
+        setCompletionToken(null);
 
         apiRequest(`/api/lessons/${lessonId}`)
             .then((response) => {
@@ -72,11 +187,17 @@ export default function LessonPage() {
 
                 const data = response.data;
                 setLesson(data);
-                setSourceCode(data.example_code ?? '');
+                setSourceCode('');
+                setCompletionToken(response.completion_token ?? null);
                 setLines([
                     { kind: 'info', text: `${levelLabel(data.order_number)} loaded.` },
                     { kind: 'wait', text: 'Run your code to see what happened.' },
                 ]);
+
+                const browserPython = pyodideConfig();
+                if (browserPython.enabled && data.sandbox_mode === 'output') {
+                    preloadPyodide(browserPython);
+                }
             })
             .catch((requestError) => {
                 if (isMounted) {
@@ -95,19 +216,87 @@ export default function LessonPage() {
         };
     }, [lessonId, retry]);
 
+    /**
+     * Run in the browser, refreshing the lesson's completion token once if the
+     * server no longer accepts the one this page was loaded with.
+     *
+     * @param {string} code
+     * @param {{ indexUrl: string, timeoutMs: number, maxOutputChars: number }} options
+     * @returns {Promise<Record<string, any>>}
+     */
+    async function runInBrowser(code, options) {
+        let token = completionToken;
+        let refreshed = false;
+
+        for (;;) {
+            try {
+                return await runLessonInBrowser(lesson, code, options, token);
+            } catch (localError) {
+                if (localError?.code !== 'completion_token_invalid' || refreshed) {
+                    throw localError;
+                }
+
+                refreshed = true;
+                const reloaded = await apiRequest(`/api/lessons/${lessonId}`);
+                setLesson(reloaded.data);
+                setCompletionToken(reloaded.completion_token ?? null);
+                token = reloaded.completion_token ?? null;
+            }
+        }
+    }
+
     async function runCode() {
         if (isRunning || !lesson) {
             return;
         }
 
+        const browserPython = pyodideConfig();
+        const runsInBrowser = browserPython.enabled && lesson.sandbox_mode === 'output';
+
         setIsRunning(true);
-        setLines((previous) => [...previous, { kind: 'wait', text: 'Running your code in the sandbox…' }]);
+        setLines((previous) => [
+            ...previous,
+            {
+                kind: 'wait',
+                text: runsInBrowser
+                    ? 'Running your code in your browser…'
+                    : 'Running your code in the sandbox…',
+            },
+        ]);
 
         try {
-            const response = await apiRequest(`/api/lessons/${lessonId}/run`, {
-                method: 'POST',
-                body: { source_code: sourceCode },
-            });
+            let response;
+
+            if (runsInBrowser) {
+                if (!isPyodideReady()) {
+                    setLines((previous) => [
+                        ...previous,
+                        { kind: 'wait', text: 'Loading the Python runtime, about 10 MB this once…' },
+                    ]);
+                }
+
+                try {
+                    response = await runInBrowser(sourceCode, browserPython);
+                } catch (localError) {
+                    if (localError?.code !== 'pyodide_unavailable' && localError?.code !== 'verified_run_required') {
+                        throw localError;
+                    }
+
+                    setLines((previous) => [
+                        ...previous,
+                        {
+                            kind: 'warn',
+                            text:
+                                localError.code === 'verified_run_required'
+                                    ? 'This lesson is checked on the server, so your code ran there instead.'
+                                    : `Browser Python is unavailable (${localError.message}), so the server ran your code instead.`,
+                        },
+                    ]);
+                    response = await runOnServer(lessonId, sourceCode);
+                }
+            } else {
+                response = await runOnServer(lessonId, sourceCode);
+            }
 
             const next = [];
 
@@ -116,7 +305,7 @@ export default function LessonPage() {
             }
 
             if (response.stderr) {
-                next.push({ kind: 'error', text: firstLines(response.stderr) });
+                next.push({ kind: 'error', text: consoleErrorText(response.stderr) });
             }
 
             if (response.success) {

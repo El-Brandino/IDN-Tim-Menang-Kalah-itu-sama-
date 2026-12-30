@@ -28,6 +28,8 @@ export const EXECUTION_STATUS_LABELS = Object.freeze({
     challenge_not_configured: 'Challenge is not configured for execution',
     network_error: 'Connection failed',
     csrf_expired: 'Session expired',
+    too_many_attempts: 'Too many attempts',
+    pyodide_unavailable: 'Python runtime unavailable',
 });
 
 const RUNNER_CONFIGURATION_CODES = new Set([

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-export const DEFAULT_DOCUMENT_TITLE = 'QuestLine — Learn by solving';
+export const DEFAULT_DOCUMENT_TITLE = 'QuestLine';
 
 /**
  * @param {string | null} [title]

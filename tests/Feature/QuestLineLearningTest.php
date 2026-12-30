@@ -123,11 +123,11 @@ class QuestLineLearningTest extends TestCase
             ->assertJsonPath('data.learning_objective', 'Explain what a program is and run your first statement.')
             ->assertJsonPath('data.completed', false);
 
-        $this->postJson("/api/lessons/{$lesson->id}/complete")
+        $this->completeLesson($lesson->id)
             ->assertOk()
             ->assertJsonPath('lesson.completed', true)
             ->assertJsonPath('course_progress.progress_percentage', 3);
-        $this->postJson("/api/lessons/{$lesson->id}/complete")
+        $this->completeLesson($lesson->id)
             ->assertOk()
             ->assertJsonPath('course_progress.progress_percentage', 3);
 
@@ -152,7 +152,7 @@ class QuestLineLearningTest extends TestCase
         $user = User::factory()->create();
         $lesson = Course::query()->where('slug', 'python')->firstOrFail()->lessons()->firstOrFail();
         $this->withHeader('Origin', 'http://localhost:8000')->actingAs($user);
-        $this->postJson("/api/lessons/{$lesson->id}/complete")->assertOk();
+        $this->completeLesson($lesson->id)->assertOk();
         $this->postJson('/api/logout')->assertNoContent();
 
         $this->withHeader('Origin', 'http://localhost:8000')

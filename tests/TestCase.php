@@ -6,9 +6,28 @@ use App\Services\Judge0PublicationGate;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
 
 abstract class TestCase extends BaseTestCase
 {
+    /**
+     * Complete a lesson the way the app does: load the lesson page for its
+     * signed completion token, then post it back. Use postJson directly for
+     * the paths that must fail before a token can exist (locked, missing,
+     * unauthenticated).
+     */
+    protected function completeLesson(int $lessonId, array $data = []): TestResponse
+    {
+        $token = $this->getJson("/api/lessons/{$lessonId}")
+            ->assertOk()
+            ->json('completion_token');
+
+        return $this->postJson("/api/lessons/{$lessonId}/complete", array_merge(
+            ['completion_token' => $token],
+            $data,
+        ));
+    }
+
     /**
      * Stub Judge0 so the live publication probe passes while leaving all
      * non-probe traffic (challenge runs) available for later test fakes.

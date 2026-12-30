@@ -39,7 +39,7 @@ class MultiChallengeLessonProgressionTest extends TestCase
             ->assertJsonPath('data.challenges.0.id', $challenge->id)
             ->assertJsonPath('data.challenges.0.completed', false);
 
-        $this->postJson("/api/lessons/{$lesson->id}/complete")
+        $this->completeLesson($lesson->id)
             ->assertUnprocessable()
             ->assertJsonPath('error_code', 'challenge_required');
 
@@ -64,7 +64,7 @@ class MultiChallengeLessonProgressionTest extends TestCase
             ->assertJsonPath('data.challenges.0.completed', true);
         $this->getJson("/api/lessons/{$nextLesson->id}")->assertOk()->assertJsonPath('data.locked', false);
 
-        $this->postJson("/api/lessons/{$lesson->id}/complete")
+        $this->completeLesson($lesson->id)
             ->assertOk()
             ->assertJsonPath('xp_earned', 0);
         $this->assertSame(40, $user->fresh()->xp);
@@ -96,7 +96,7 @@ class MultiChallengeLessonProgressionTest extends TestCase
             ->assertJsonPath('data.0.lessons.0.challenges.0.id', $first->id)
             ->assertJsonPath('data.0.lessons.0.challenges.1.id', $second->id);
 
-        $this->postJson("/api/lessons/{$lesson->id}/complete")
+        $this->completeLesson($lesson->id)
             ->assertUnprocessable()
             ->assertJsonPath('error_code', 'challenge_required');
 
@@ -116,7 +116,7 @@ class MultiChallengeLessonProgressionTest extends TestCase
             'progress_percentage' => 25,
         ]);
 
-        $this->postJson("/api/lessons/{$lesson->id}/complete")
+        $this->completeLesson($lesson->id)
             ->assertUnprocessable()
             ->assertJsonPath('error_code', 'challenge_required');
         $this->getJson("/api/lessons/{$nextLesson->id}")
@@ -147,7 +147,7 @@ class MultiChallengeLessonProgressionTest extends TestCase
             'course_id' => $course->id,
             'progress_percentage' => 75,
         ]);
-        $this->postJson("/api/lessons/{$lesson->id}/complete")
+        $this->completeLesson($lesson->id)
             ->assertOk()
             ->assertJsonPath('xp_earned', 0)
             ->assertJsonPath('lesson.completed', true)
@@ -162,7 +162,7 @@ class MultiChallengeLessonProgressionTest extends TestCase
             ->assertJsonPath('continue_learning.challenge_id', null)
             ->assertJsonPath('continue_learning.progress_percentage', 75);
 
-        $this->postJson("/api/lessons/{$nextLesson->id}/complete")
+        $this->completeLesson($nextLesson->id)
             ->assertOk()
             ->assertJsonPath('xp_earned', 10);
         $this->assertSame(110, $user->fresh()->xp);
@@ -335,10 +335,10 @@ class MultiChallengeLessonProgressionTest extends TestCase
             ->assertNotFound()
             ->assertJsonPath('error_code', 'not_found');
 
-        $this->postJson("/api/lessons/{$lesson->id}/complete")
+        $this->completeLesson($lesson->id)
             ->assertOk()
             ->assertJsonPath('xp_earned', 10);
-        $this->postJson("/api/lessons/{$lesson->id}/complete")
+        $this->completeLesson($lesson->id)
             ->assertOk()
             ->assertJsonPath('xp_earned', 0);
         $this->assertSame(10, $user->fresh()->xp);

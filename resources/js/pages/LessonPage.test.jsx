@@ -63,7 +63,8 @@ async function openLesson() {
     renderLesson();
 
     expect(await screen.findByRole('heading', { name: 'Say hello' })).toBeInTheDocument();
-    expect(await screen.findByLabelText('python editor')).toHaveValue('print("hello")');
+    expect(await screen.findByLabelText('python editor')).toHaveValue('');
+    expect(screen.getByText('print("hello")')).toBeInTheDocument();
 }
 
 describe('LessonPage', () => {
@@ -110,6 +111,7 @@ describe('LessonPage', () => {
         expect(screen.getByText('Locked')).toBeInTheDocument();
         expect(screen.queryByRole('link', { name: 'Next' })).not.toBeInTheDocument();
 
+        await userEvent.type(screen.getByLabelText('python editor'), 'print("hello")');
         await userEvent.click(screen.getByRole('button', { name: 'Run code' }));
 
         const nextLink = await screen.findByRole('link', { name: 'Next' });
