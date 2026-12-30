@@ -31,6 +31,7 @@ class LessonResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             'content' => $this->when(! $locked, $this->content),
+            'hint' => $this->when(! $locked, $this->hint),
             'learning_objective' => $this->learning_objective,
             'example_code' => $this->when(! $locked, $this->example_code),
             'expected_output' => $this->when(! $locked, $this->expected_output),
