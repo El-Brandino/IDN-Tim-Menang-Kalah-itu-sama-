@@ -166,7 +166,11 @@ export default function WorldView({ world, trace = null }) {
                         })
                     }
                 >
-                    <span className="world-character-body" />
+                    <span className="world-character-body">
+                        <i />
+                        <i />
+                        <b />
+                    </span>
                 </div>
             </div>
         </div>

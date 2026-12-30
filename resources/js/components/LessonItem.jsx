@@ -38,9 +38,14 @@ export default function LessonItem({ lesson, number }) {
                     {locked ? (
                         <Badge variant="outline">Locked</Badge>
                     ) : completed ? (
-                        <Badge variant="success">Completed</Badge>
+                        <Badge variant="success">Done</Badge>
                     ) : (
                         <Badge variant="primary">Available</Badge>
+                    )}
+                    {!locked && (
+                        <Badge className="lesson-item-xp" icon={<Icon name="bolt" />} variant="neutral">
+                            10 XP
+                        </Badge>
                     )}
                 </div>
                 <p className="lesson-item-note">

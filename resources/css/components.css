@@ -855,6 +855,15 @@
     transition: background var(--transition-fast);
 }
 
+.brand-logo {
+    display: block;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 auto;
+    border-radius: var(--radius-md);
+    object-fit: contain;
+}
+
 .brand-mark svg {
     width: 20px;
     height: 20px;
@@ -1577,6 +1586,10 @@
     color: var(--color-text-muted);
     font-size: var(--text-caption);
     line-height: var(--leading-caption);
+}
+
+.lesson-item-xp {
+    margin-left: auto;
 }
 
 .lesson-item-challenges {

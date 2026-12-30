@@ -120,7 +120,7 @@ class QuestLineLearningTest extends TestCase
 
         $this->getJson("/api/lessons/{$lesson->id}")
             ->assertOk()
-            ->assertJsonPath('data.learning_objective', 'Explain what a program is and run your first statement.')
+            ->assertJsonPath('data.learning_objective', 'Use print() to display the message Python is ready.')
             ->assertJsonPath('data.completed', false);
 
         $this->completeLesson($lesson->id)

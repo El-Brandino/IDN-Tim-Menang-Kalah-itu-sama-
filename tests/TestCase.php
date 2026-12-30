@@ -82,7 +82,8 @@ abstract class TestCase extends BaseTestCase
 
     /**
      * Breadth-first walk of the lesson's maze, returning the harness events
-     * (moves and turns, never into a wall) that reach the goal.
+     * (moves and turns, never into a wall) that reach the goal. Both loops
+     * are hard-capped so a bad config can never hang the suite.
      *
      * @param  array<string, mixed>  $config
      * @return array<int, array<string, mixed>>
@@ -91,7 +92,7 @@ abstract class TestCase extends BaseTestCase
     {
         $width = (int) ($config['width'] ?? 0);
         $height = (int) ($config['height'] ?? 0);
-        $goal = array_map('intval', array_values((array) ($config['goal'] ?? [])));
+        $goal = [(int) data_get($config, 'goal.0'), (int) data_get($config, 'goal.1')];
         $start = [
             (int) data_get($config, 'start.0'),
             (int) data_get($config, 'start.1'),
@@ -105,15 +106,15 @@ abstract class TestCase extends BaseTestCase
 
         $directions = [[1, 0], [0, 1], [-1, 0], [0, -1]];
         $queue = [$start];
-        $parents = [implode(',', $start) => null];
-        $end = null;
+        $links = [implode(',', $start) => null];
+        $endKey = null;
 
-        while ($queue !== []) {
+        for ($guard = 0; $guard < 5000 && $queue !== []; $guard++) {
             $state = array_shift($queue);
             [$x, $y, $facing] = $state;
 
-            if ([$x, $y] === $goal) {
-                $end = $state;
+            if ($x === $goal[0] && $y === $goal[1]) {
+                $endKey = implode(',', $state);
                 break;
             }
 
@@ -132,24 +133,29 @@ abstract class TestCase extends BaseTestCase
             foreach ($steps as [$nextX, $nextY, $nextFacing, $event]) {
                 $key = implode(',', [$nextX, $nextY, $nextFacing]);
 
-                if (isset($parents[$key])) {
+                if (array_key_exists($key, $links)) {
                     continue;
                 }
 
-                $parents[$key] = [$state, $event];
+                $links[$key] = [implode(',', $state), $event];
                 $queue[] = [$nextX, $nextY, $nextFacing];
             }
         }
 
-        if ($end === null) {
+        if ($endKey === null) {
             $this->fail('The grid lesson has no solution from its configured start.');
         }
 
         $trace = [];
-        $cursor = $end;
 
-        while (($parent = $parents[implode(',', $cursor)]) !== null) {
-            [$cursor, $event] = $parent;
+        for ($guard = 0; $guard < 5000; $guard++) {
+            $link = $links[$endKey] ?? null;
+
+            if ($link === null) {
+                break;
+            }
+
+            [$endKey, $event] = $link;
             array_unshift($trace, $event);
         }
 

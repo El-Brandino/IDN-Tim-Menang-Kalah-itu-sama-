@@ -1488,7 +1488,7 @@
     display: grid;
     place-items: center;
     width: 100%;
-    max-width: 320px;
+    max-width: 240px;
 }
 
 .world-board {
@@ -1506,16 +1506,16 @@
 }
 
 .world-cell {
-    border-right: 1px solid rgb(39 52 73 / 55%);
-    border-bottom: 1px solid rgb(39 52 73 / 55%);
-    background: var(--color-surface-indigo-mid);
+    border-right: 1px solid rgb(169 155 255 / 30%);
+    border-bottom: 1px solid rgb(169 155 255 / 30%);
+    background: #232a4e;
 }
 
 .world-cell.is-wall {
     background:
-        linear-gradient(135deg, rgb(241 243 255 / 7%) 25%, transparent 25%) -6px 0 / 12px 12px,
-        var(--color-surface-indigo-deep);
-    box-shadow: inset 0 0 0 1px rgb(169 155 255 / 22%);
+        linear-gradient(135deg, rgb(241 243 255 / 8%) 25%, transparent 25%) -6px 0 / 12px 12px,
+        #3a4160;
+    box-shadow: inset 0 0 0 1px rgb(148 163 184 / 40%);
 }
 
 .world-cell.is-goal {
@@ -1538,40 +1538,68 @@
     display: block;
     width: 78%;
     height: 64%;
-    border: 2px solid var(--color-primary);
-    border-radius: 8px;
-    background:
-        repeating-linear-gradient(90deg, rgb(8 11 18 / 65%) 0 3px, transparent 3px 6px) top / 100% 22% no-repeat,
-        repeating-linear-gradient(90deg, rgb(8 11 18 / 65%) 0 3px, transparent 3px 6px) bottom / 100% 22% no-repeat,
-        linear-gradient(160deg, var(--color-surface-indigo-light), var(--color-surface-indigo));
-    box-shadow: 0 6px 14px rgb(8 11 18 / 55%);
     transform: rotate(var(--world-facing));
     transition: transform 140ms ease;
 }
 
+/* Hull: the central body of the tank, seen from above. */
 .world-character-body::before {
     position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 48%;
-    height: 18%;
-    border-radius: 999px;
-    background: linear-gradient(90deg, var(--color-primary), var(--color-surface-indigo-light));
+    top: 20%;
+    bottom: 20%;
+    left: 4%;
+    right: 4%;
+    border: 2px solid var(--color-primary);
+    border-radius: 8px;
+    background: linear-gradient(180deg, var(--color-surface-indigo-light), var(--color-surface-indigo));
     content: '';
-    transform: translateY(-50%);
 }
 
+/* Turret: the dome in the middle of the hull, seen from above. */
 .world-character-body::after {
     position: absolute;
     top: 50%;
-    left: 44%;
-    width: 38%;
+    left: 38%;
+    width: 40%;
     aspect-ratio: 1;
     border: 2px solid var(--color-primary);
     border-radius: 50%;
-    background: radial-gradient(circle at 35% 35%, var(--color-surface-indigo-light), var(--color-surface-indigo));
+    background: radial-gradient(circle at 40% 35%, var(--color-surface-indigo-light), var(--color-surface-indigo));
     content: '';
     transform: translate(-50%, -50%);
+}
+
+/* Treads: the two track strips running along the sides of the hull. */
+.world-character-body > i {
+    position: absolute;
+    right: 0;
+    left: 0;
+    height: 18%;
+    border-radius: 4px;
+    background:
+        repeating-linear-gradient(90deg, rgb(8 11 18 / 65%) 0 3px, transparent 3px 6px),
+        linear-gradient(180deg, var(--color-surface-indigo), var(--color-surface-indigo-deep));
+    box-shadow: inset 0 0 0 1px rgb(169 155 255 / 35%);
+}
+
+.world-character-body > i:nth-of-type(1) {
+    top: 0;
+}
+
+.world-character-body > i:nth-of-type(2) {
+    bottom: 0;
+}
+
+/* Barrel: the gun extending forward from the turret. */
+.world-character-body > b {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    left: 40%;
+    height: 12%;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--color-surface-indigo-light), var(--color-primary));
+    transform: translateY(-50%);
 }
 
 .world-character.is-bumping .world-character-body {
@@ -1579,8 +1607,11 @@
 }
 
 .world-character.is-at-goal .world-character-body {
+    filter: drop-shadow(0 0 4px rgb(74 222 128 / 60%));
+}
+
+.world-character.is-at-goal .world-character-body::before {
     border-color: var(--color-success);
-    box-shadow: 0 0 0 4px rgb(74 222 128 / 25%);
 }
 
 @keyframes world-bump {

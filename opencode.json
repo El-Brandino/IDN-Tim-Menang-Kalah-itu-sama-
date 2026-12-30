@@ -1,5 +1,19 @@
 {
     "$schema": "https://opencode.ai/config.json",
+    "provider": {
+    "amanai": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Amanai",
+      "options": {
+        "baseURL": "https://api.amanai.sh/v1",
+        "apiKey": "sk-amanai-ce9474cfcccb1d6c8221d00f1e53f3a2aae53a71"
+      },
+      "models": {
+        "amanai/glm-5.2": { "name": "GLM 5.2" }
+        }
+    }
+},
+    "model": "amanai/amanai/glm-5.2",
     "mcp": {
         "laravel-boost": {
             "type": "local",
